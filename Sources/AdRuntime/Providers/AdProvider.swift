@@ -17,6 +17,8 @@ import AdCore
     func observe(_ callback: @escaping @MainActor (ProviderBannerEvent) -> Void) -> AdSubscription
     func load(width: CGFloat, requestID: RequestID)
     func updateVisibility(_ isVisible: Bool)
+    /// Queries layout validity even when width is unchanged, allowing scene orientation
+    /// or other provider-specific geometry to require a new creative.
     func requiresReload(previousWidth: CGFloat, newWidth: CGFloat) -> Bool
     func dispose()
 }

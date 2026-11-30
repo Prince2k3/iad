@@ -58,7 +58,7 @@ public final class BannerSession {
             if providerSession != nil || task != nil { invalidate(restart: false) }
             return
         }
-        if let session = providerSession, newWidth != loadedWidth,
+        if let session = providerSession,
            session.requiresReload(previousWidth: loadedWidth, newWidth: newWidth) {
             invalidate(restart: false)
         } else if task != nil, previousWidth != newWidth, providerSession == nil {

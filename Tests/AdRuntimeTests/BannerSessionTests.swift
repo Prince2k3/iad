@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Testing
 import AdCore
 import AdRuntime
@@ -118,5 +119,51 @@ struct BannerSessionTests {
         await fixture.drain()
         #expect(fixture.provider.bannerLoadCount == 2)
         #expect(session.displaySize.width == 700)
+    }
+}
+
+@MainActor private final class OrientationProvider: BannerProviding {
+    let id = ProviderID("orientation")
+    let capabilities = ProviderCapabilities(formats: [.adaptiveBanner], bannerRefreshOwnership: .provider, presentationConcurrency: .application)
+    var sessions: [OrientationSession] = []
+    func initialize() async throws {}
+    func makeBanner(placement: AdPlacement) throws -> any ProviderBannerSession {
+        let session = OrientationSession(); sessions.append(session); return session
+    }
+}
+@MainActor private final class OrientationSession: ProviderBannerSession {
+    let viewController = UIViewController()
+    var orientationChanged = false
+    var callback: (@MainActor (ProviderBannerEvent) -> Void)?
+    func observe(_ callback: @escaping @MainActor (ProviderBannerEvent) -> Void) -> AdSubscription {
+        self.callback = callback
+        return AdSubscription { [weak self] in self?.callback = nil }
+    }
+    func load(width: CGFloat, requestID: RequestID) { callback?(.ready(size: CGSize(width: width, height: 50), cycle: UUID())) }
+    func updateVisibility(_ isVisible: Bool) {}
+    func requiresReload(previousWidth: CGFloat, newWidth: CGFloat) -> Bool { orientationChanged }
+    func dispose() { callback = nil }
+}
+
+extension BannerSessionTests {
+    @Test func providerCanRequestReloadAtUnchangedWidth() async throws {
+        let provider = OrientationProvider()
+        let placement = AdPlacement(id: PlacementID("orientation"), format: .adaptiveBanner, route: AdRoute(providerIDs: [provider.id]))
+        let client = try AdClient(placements: [placement], providers: [provider])
+        client.setEligibility(.allowed(revision: 1), for: provider.id)
+        let scene = client.makeScene(); scene.setActive(true)
+        defer { scene.dispose() }
+        let banner = try scene.makeBanner(placement.id)
+        banner.update(width: 320, visible: true)
+        for _ in 0..<60 { await Task.yield() }
+        let first = try #require(provider.sessions.first)
+        first.orientationChanged = true
+        banner.update(width: 320, visible: true)
+        for _ in 0..<60 { await Task.yield() }
+        #expect(provider.sessions.count == 2)
+        #expect(banner.displaySize == CGSize(width: 320, height: 50))
+        banner.update(width: 320, visible: true)
+        for _ in 0..<60 { await Task.yield() }
+        #expect(provider.sessions.count == 2)
     }
 }

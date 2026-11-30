@@ -1,0 +1,53 @@
+import Foundation
+import UIKit
+import AdCore
+
+@MainActor public protocol AdProvider: AnyObject, Sendable {
+    var id: ProviderID { get }
+    var capabilities: ProviderCapabilities { get }
+    func initialize() async throws
+}
+
+@MainActor public protocol BannerProviding: AdProvider {
+    func makeBanner(placement: AdPlacement) throws -> any ProviderBannerSession
+}
+
+@MainActor public protocol ProviderBannerSession: AnyObject, Sendable {
+    var viewController: UIViewController { get }
+    func observe(_ callback: @escaping @MainActor (ProviderBannerEvent) -> Void) -> AdSubscription
+    func load(width: CGFloat, requestID: RequestID)
+    func updateVisibility(_ isVisible: Bool)
+    func requiresReload(previousWidth: CGFloat, newWidth: CGFloat) -> Bool
+    func dispose()
+}
+
+public enum ProviderBannerEvent: Equatable, Sendable {
+    case ready(size: CGSize, cycle: UUID)
+    case contentInvalidated
+    case failed(AdFailure, contentStillValid: Bool)
+    case clicked
+    case impression(cycle: UUID)
+    case interactionBegan
+    case interactionEnded
+    case externalNavigation
+}
+
+@MainActor public protocol InterstitialProviding: AdProvider {
+    func loadInterstitial(placement: AdPlacement, requestID: RequestID) async throws -> any ProviderInterstitial
+}
+
+@MainActor public protocol ProviderInterstitial: AnyObject, Sendable {
+    var expiresAt: TimeInterval { get }
+    func canPresent(from presenter: UIViewController) -> Bool
+    func observe(_ callback: @escaping @MainActor (ProviderInterstitialEvent) -> Void) -> AdSubscription
+    func present(from presenter: UIViewController)
+    func dispose()
+}
+
+public enum ProviderInterstitialEvent: Equatable, Sendable {
+    case presentationStarted
+    case failedToPresent(AdFailure)
+    case clicked
+    case impression
+    case dismissed
+}

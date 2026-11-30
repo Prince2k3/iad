@@ -1,0 +1,91 @@
+name: iAdExamples
+options:
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+packages:
+  iAd:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    CODE_SIGNING_ALLOWED: NO
+    GENERATE_INFOPLIST_FILE: YES
+    TARGETED_DEVICE_FAMILY: '1,2'
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  SwiftUIFake:
+    type: application
+    platform: iOS
+    sources: [SwiftUIFake, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.iad.examples.swiftui
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsMultipleScenes: YES
+    dependencies:
+      - package: iAd
+        products: [AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider]
+  UIKitFake:
+    type: application
+    platform: iOS
+    sources: [UIKitFake, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.iad.examples.uikit
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    info:
+      path: UIKitFake/Info.plist
+      properties:
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+    dependencies:
+      - package: iAd
+        products: [AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider]
+  iAdVerification:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [../Tests]
+    dependencies:
+      - target: UIKitFake
+      - package: iAd
+        products: [AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider, AdTesting]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.iad.tests.core
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/UIKitFake.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/UIKitFake
+        BUNDLE_LOADER: $(TEST_HOST)
+  FakeAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: SwiftUIFake
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.iad.tests.ui
+        TEST_TARGET_NAME: SwiftUIFake
+schemes:
+  SwiftUIFake:
+    build:
+      targets:
+        SwiftUIFake: all
+  UIKitFake:
+    build:
+      targets:
+        UIKitFake: all
+  iAdVerification:
+    build:
+      targets:
+        UIKitFake: all
+        SwiftUIFake: all
+    test:
+      gatherCoverageData: true
+      targets:
+        - iAdVerification
+        - FakeAppUITests

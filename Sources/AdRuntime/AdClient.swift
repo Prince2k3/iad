@@ -25,7 +25,8 @@ public final class AdClient {
     private var scenes: [SceneID: WeakScene] = [:]
     // Deliberate temporary ownership: SDK dismissal must still clean up after a caller cancels
     // and the application drops its scene context. finish() breaks this retention.
-    private var presentingScenes: [SceneID: SceneAds] = [:]
+    // Scene IDs may be reused while an older disposed context still owns visible SDK UI.
+    private var presentingScenes: [ObjectIdentifier: SceneAds] = [:]
     private var providerReservations: Set<ProviderID> = []
 
     public init(placements: [AdPlacement], providers: [any AdProvider],
@@ -76,10 +77,12 @@ public final class AdClient {
         self.diagnostics = diagnostics
     }
 
-    /// A new context belongs to exactly one actual UIWindowScene for its entire lifetime.
+    /// Returns the live context for this ID, replacing a previously disposed context.
+    /// Each context belongs to one actual UIWindowScene for its entire lifetime.
+    /// An older context's invoked SDK presentation retains its independent terminal lifecycle.
     public func makeScene(id: SceneID = SceneID()) -> SceneAds {
         scenes = scenes.filter { $0.value.value != nil }
-        if let existing = scenes[id]?.value { return existing }
+        if let existing = scenes[id]?.value, !existing.isDisposed { return existing }
         let scene = SceneAds(id: id, client: self)
         scenes[id] = WeakScene(scene)
         return scene
@@ -148,6 +151,6 @@ public final class AdClient {
     func canReserveProvider(_ id: ProviderID) -> Bool { !providerReservations.contains(id) }
     func reserveProvider(_ id: ProviderID) { providerReservations.insert(id) }
     func releaseProvider(_ id: ProviderID) { providerReservations.remove(id) }
-    func retainPresentationScene(_ scene: SceneAds) { presentingScenes[scene.id] = scene }
-    func releasePresentationScene(_ id: SceneID) { presentingScenes.removeValue(forKey: id) }
+    func retainPresentationScene(_ scene: SceneAds) { presentingScenes[ObjectIdentifier(scene)] = scene }
+    func releasePresentationScene(_ scene: SceneAds) { presentingScenes.removeValue(forKey: ObjectIdentifier(scene)) }
 }

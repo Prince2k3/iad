@@ -274,7 +274,7 @@ public final class SceneAds {
         if let interruption = attempt.interruption { activity.endInterruption(interruption) }
         if activePresentation === attempt { activePresentation = nil }
         attempt.complete(outcome)
-        client.releasePresentationScene(id)
+        client.releasePresentationScene(self)
         if isDisposed { removeDisconnectionObserver() }
     }
 

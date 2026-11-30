@@ -22,7 +22,7 @@ Inspired by the original iAd integration principles: small APIs, content-first l
 - Swift 6 language mode and a compatible Xcode toolchain. Verified with Xcode 27.2.
 - Swift Package Manager. XcodeGen is needed only to generate this repository's example projects.
 
-Supported formats: adaptive banners, fixed 300 × 250 rectangles, and interstitials. The root package has no third-party SDK dependencies. A deterministic fake provider is included; AdMob is a separate package.
+Supported formats: adaptive banners, fixed 300 × 250 rectangles, interstitials, and opt-in rewarded ads. The root package has no third-party SDK dependencies. A deterministic fake provider is included; AdMob is a separate package.
 
 ## Installation
 

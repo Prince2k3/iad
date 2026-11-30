@@ -51,3 +51,27 @@ public enum ProviderInterstitialEvent: Equatable, Sendable {
     case impression
     case dismissed
 }
+
+/// Loads user-initiated rewarded inventory without presenting it.
+@MainActor public protocol RewardedProviding: AdProvider {
+    func loadRewarded(placement: AdPlacement, requestID: RequestID) async throws -> any ProviderRewarded
+}
+
+/// An expiring, single-use rewarded ad owned by the runtime through its terminal event.
+/// Report earned rewards before dismissal; dismissal alone never implies a reward.
+@MainActor public protocol ProviderRewarded: AnyObject, Sendable {
+    var expiresAt: TimeInterval { get }
+    func canPresent(from presenter: UIViewController) -> Bool
+    func observe(_ callback: @escaping @MainActor (ProviderRewardedEvent) -> Void) -> AdSubscription
+    func present(from presenter: UIViewController)
+    func dispose()
+}
+
+public enum ProviderRewardedEvent: Equatable, Sendable {
+    case presentationStarted
+    case failedToPresent(AdFailure)
+    case clicked
+    case impression
+    case dismissed
+    case rewardEarned(AdReward)
+}

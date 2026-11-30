@@ -24,6 +24,32 @@ Use one `OpportunityID` for one logical transition. The context remembers the mo
 
 Cancellation after provider invocation stops waiting but does not force-dismiss SDK UI or release the presentation lock early. SDK terminal callbacks or a matching scene disconnect finish the real presentation lifecycle. A detached presenting view alone is not evidence that an ad ended.
 
+## Fulfill opt-in rewards
+
+Register a `.rewarded` placement and call `prepare(_:)` before offering the ad. After the user chooses to watch, call `presentRewardedIfReady(_:opportunity:from:onReward:)` on the same scene context. SwiftUI and UIKit use this same API; UIKit may pass its scene-local presenting controller explicitly.
+
+```swift
+@MainActor
+func watchRewardedAd(
+    scene: SceneAds,
+    placement: PlacementID,
+    grant: @escaping @MainActor @Sendable (AdRewardReceipt) -> Void
+) async -> PresentationOutcome {
+    let opportunity = OpportunityID()
+    return await scene.presentRewardedIfReady(
+        placement,
+        opportunity: opportunity,
+        onReward: grant
+    )
+}
+```
+
+Grant only from the typed reward callback. A `.dismissed` outcome does not prove that a reward was earned. The callback carries the provider's `AdReward` and the placement, scene, provider, and opportunity identities. The runtime delivers at most one receipt per invoked presentation, including when a provider repeats its earned event.
+
+Cancellation after invocation detaches the outcome waiter while retaining reward fulfillment through the SDK presentation lifetime. Retain the application's reward service independently of the initiating screen, and use the opportunity ID as a stable wallet grant ID. Persistence, retry, recipient selection, and cross-launch deduplication remain application responsibilities; diagnostic events do not replace a durable wallet transaction.
+
+Rewarded and interstitial presentations share presentation exclusion and application-wide frequency accounting. Set an explicit placement policy when user-initiated rewards should use different limits from natural-break interstitials. Only show rewarded ads after explicit user opt-in; never trigger them from preparation or automatic navigation.
+
 ## Gate real SDK requests
 
 Provider eligibility starts as unknown. Unknown or blocked eligibility prevents provider initialization and ad requests. Apply provider settings before initialization through typed adapter configuration and the client's `prepareProvider` hook.

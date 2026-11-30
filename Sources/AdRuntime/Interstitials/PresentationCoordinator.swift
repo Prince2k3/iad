@@ -4,7 +4,7 @@ import AdCore
 /// Retains SDK UI through dismissal, even when the caller stops awaiting its result.
 @MainActor
 final class PresentationAttempt {
-    let handle: any ProviderInterstitial
+    let handle: FullScreenHandle
     let providerID: ProviderID
     let reservation: UUID
     var interruption: UUID?
@@ -18,8 +18,11 @@ final class PresentationAttempt {
     var impressionRecorded = false
     var isFinished = false
     var invoked = false
+    var rewardRecorded = false
+    var terminalReceived = false
+    var onReward: (@MainActor @Sendable (AdRewardReceipt) -> Void)?
 
-    init(handle: any ProviderInterstitial, providerID: ProviderID, reservation: UUID,
+    init(handle: FullScreenHandle, providerID: ProviderID, reservation: UUID,
          opportunity: OpportunityID, session: InterstitialSession,
          presenter: UIViewController) {
         self.handle = handle; self.providerID = providerID; self.reservation = reservation
@@ -36,5 +39,37 @@ final class PresentationAttempt {
 
     func complete(_ outcome: PresentationOutcome) {
         if result == nil { result = outcome; waiter?.resume(returning: outcome); waiter = nil }
+    }
+}
+
+/// Unifies provider handles without exposing rewarded callbacks through interstitial contracts.
+@MainActor enum FullScreenHandle {
+    case interstitial(any ProviderInterstitial)
+    case rewarded(any ProviderRewarded)
+    var expiresAt: TimeInterval {
+        switch self { case .interstitial(let ad): ad.expiresAt; case .rewarded(let ad): ad.expiresAt }
+    }
+    func canPresent(from presenter: UIViewController) -> Bool {
+        switch self { case .interstitial(let ad): ad.canPresent(from: presenter); case .rewarded(let ad): ad.canPresent(from: presenter) }
+    }
+    func present(from presenter: UIViewController) {
+        switch self { case .interstitial(let ad): ad.present(from: presenter); case .rewarded(let ad): ad.present(from: presenter) }
+    }
+    func dispose() {
+        switch self { case .interstitial(let ad): ad.dispose(); case .rewarded(let ad): ad.dispose() }
+    }
+    func observe(_ callback: @escaping @MainActor (ProviderRewardedEvent) -> Void) -> AdSubscription {
+        switch self {
+        case .rewarded(let ad): return ad.observe(callback)
+        case .interstitial(let ad): return ad.observe { event in
+            switch event {
+            case .presentationStarted: callback(.presentationStarted)
+            case .failedToPresent(let failure): callback(.failedToPresent(failure))
+            case .clicked: callback(.clicked)
+            case .impression: callback(.impression)
+            case .dismissed: callback(.dismissed)
+            }
+        }
+        }
     }
 }

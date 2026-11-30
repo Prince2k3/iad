@@ -53,8 +53,16 @@ public final class AdClient {
                 throw AdFailure(kind: .invalidConfiguration, message: "Invalid placement, route or advertising policy")
             }
             for id in placement.route.providerIDs {
-                guard let provider = providerMap[id], provider.capabilities.formats.contains(placement.format),
-                      (placement.format == .interstitial ? provider is any InterstitialProviding : provider is any BannerProviding) else {
+                guard let provider = providerMap[id], provider.capabilities.formats.contains(placement.format) else {
+                    throw AdFailure(kind: .invalidConfiguration, message: "Provider does not support the placement format", providerID: id)
+                }
+                let supportsContract: Bool
+                switch placement.format {
+                case .interstitial: supportsContract = provider is any InterstitialProviding
+                case .rewarded: supportsContract = provider is any RewardedProviding
+                case .adaptiveBanner, .mediumRectangle: supportsContract = provider is any BannerProviding
+                }
+                guard supportsContract else {
                     throw AdFailure(kind: .invalidConfiguration, message: "Provider does not support the placement format", providerID: id)
                 }
                 if let validator = provider as? any PlacementValidating { try validator.validate(placement: placement) }

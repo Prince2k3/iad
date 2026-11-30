@@ -7,6 +7,29 @@ import AdFakeProvider
 import AdTesting
 
 @Suite @MainActor struct FakeProviderTests {
+    @Test func rewardedHasSeparateEarnControlAndIdempotentDisposal() async throws {
+        let provider = FakeAdProvider()
+        let placement = AdPlacement(id: PlacementID("rewarded"), format: .rewarded, route: AdRoute(providerIDs: [provider.id]))
+        let ad = try await provider.loadRewarded(placement: placement, requestID: RequestID())
+        let handle = try #require(provider.rewardedAds.first)
+        handle.viewController.loadViewIfNeeded()
+        func findEarn(_ view: UIView) -> UIButton? {
+            if let button = view as? UIButton, button.accessibilityIdentifier == "iad.fake.earnReward" { return button }
+            return view.subviews.lazy.compactMap { findEarn($0) }.first
+        }
+        let button = try #require(findEarn(handle.viewController.view))
+        var rewards: [AdReward] = []
+        let subscription = ad.observe { if case .rewardEarned(let reward) = $0 { rewards.append(reward) } }
+        button.sendActions(for: .touchUpInside)
+        #expect(rewards == [AdReward(amount: 1, type: "reward")])
+        #expect(!handle.isDisposed)
+        subscription.cancel()
+        ad.dispose(); ad.dispose()
+        #expect(provider.rewardedCreationCount == 1)
+        #expect(provider.rewardedDisposalCount == 1)
+        #expect(provider.rewardedAds.isEmpty)
+    }
+
     private func waitUntil(_ predicate: @MainActor () -> Bool) async -> Bool {
         for _ in 0..<1000 {
             if predicate() { return true }

@@ -49,7 +49,7 @@ public final class SceneAds {
     }
 
     public func makeBanner(_ placementID: PlacementID) throws -> BannerSession {
-        guard !isDisposed, let placement = client.placements[placementID], placement.format != .interstitial else {
+        guard !isDisposed, let placement = client.placements[placementID], (placement.format == .adaptiveBanner || placement.format == .mediumRectangle) else {
             throw AdFailure(kind: .invalidConfiguration, message: "Banner placement is missing or has the wrong format")
         }
         let session = BannerSession(placement: placement, scene: self)
@@ -74,7 +74,7 @@ public final class SceneAds {
     /// Preloads without presenting. A false result is normal for blocked/no-fill/expired inventory.
     @discardableResult public func prepare(_ placementID: PlacementID) async -> Bool {
         guard !isDisposed, activity.isSceneActive,
-              let placement = client.placements[placementID], placement.format == .interstitial else { return false }
+              let placement = client.placements[placementID], (placement.format == .interstitial || placement.format == .rewarded) else { return false }
         let session = interstitials[placementID] ?? InterstitialSession(placement: placement)
         interstitials[placementID] = session
         if session.state == .presenting { return false }
@@ -104,7 +104,7 @@ public final class SceneAds {
         var attempted = false
         for id in session.placement.route.providerIDs {
             guard !Task.isCancelled, session.generation == token, !isDisposed else { return false }
-            guard client.allowed(id), let provider = client.providers[id] as? any InterstitialProviding else { continue }
+            guard client.allowed(id), let provider = client.providers[id] else { continue }
             attempted = true
             let generation = client.generation(id)
             let request = RequestID()
@@ -120,7 +120,13 @@ public final class SceneAds {
                     try await client.startProvider(provider)
                     try Task.checkCancellation()
                     guard client.allowed(id), client.generation(id) == generation else { throw CancellationError() }
-                    return try await provider.loadInterstitial(placement: session.placement, requestID: request)
+                    if session.placement.format == .rewarded, let provider = provider as? any RewardedProviding {
+                        return FullScreenHandle.rewarded(try await provider.loadRewarded(placement: session.placement, requestID: request))
+                    }
+                    guard let provider = provider as? any InterstitialProviding else {
+                        throw AdFailure(kind: .invalidConfiguration, message: "Unsupported full-screen provider")
+                    }
+                    return FullScreenHandle.interstitial(try await provider.loadInterstitial(placement: session.placement, requestID: request))
                 }
                 guard session.generation == token, !Task.isCancelled, !isDisposed,
                       client.allowed(id), client.generation(id) == generation else { handle.dispose(); return false }
@@ -144,8 +150,25 @@ public final class SceneAds {
 
     public func presentIfReady(_ placementID: PlacementID, opportunity: OpportunityID,
                                from presenter: UIViewController? = nil) async -> PresentationOutcome {
+        await presentFullScreen(placementID, format: .interstitial, opportunity: opportunity, from: presenter, onReward: nil)
+    }
+
+    /// Presents prepared rewarded inventory and delivers a receipt only when the provider earns a reward.
+    /// Cancelling the awaiting task returns `.cancelled`; once SDK presentation starts,
+    /// its reservation and reward callback remain alive until a terminal provider event.
+    /// Dismissal alone never earns a reward. Reward diagnostics are informational.
+    public func presentRewardedIfReady(_ placementID: PlacementID, opportunity: OpportunityID,
+                                      from presenter: UIViewController? = nil,
+                                      onReward: @escaping @MainActor @Sendable (AdRewardReceipt) -> Void) async -> PresentationOutcome {
+        await presentFullScreen(placementID, format: .rewarded, opportunity: opportunity, from: presenter, onReward: onReward)
+    }
+
+    private func presentFullScreen(_ placementID: PlacementID, format: AdFormat, opportunity: OpportunityID,
+                                   from presenter: UIViewController?,
+                                   onReward: (@MainActor @Sendable (AdRewardReceipt) -> Void)?) async -> PresentationOutcome {
         guard !isDisposed else { return .skipped(.disposed) }
         guard !Task.isCancelled else { return .cancelled }
+        guard client.placements[placementID]?.format == format else { return .skipped(.unsupportedFormat) }
         guard !opportunities.contains(opportunity) else { return .skipped(.duplicateOpportunity) }
         opportunities.append(opportunity)
         if opportunities.count > 256 { opportunities.removeFirst() }
@@ -167,6 +190,7 @@ public final class SceneAds {
         let attempt = PresentationAttempt(handle: handle, providerID: providerID, reservation: reservation,
                                           opportunity: opportunity,
                                           session: session, presenter: controller)
+        attempt.onReward = onReward
         activePresentation = attempt
         client.retainPresentationScene(self)
         session.state = .presenting
@@ -185,7 +209,7 @@ public final class SceneAds {
             return outcome
         }
         attempt.subscription = handle.observe { [weak self, weak attempt] event in
-            guard let self, let attempt, !attempt.isFinished else { return }
+            guard let self, let attempt, !attempt.isFinished, !attempt.terminalReceived, attempt.invoked else { return }
             self.receive(event, attempt: attempt)
         }
         return await withTaskCancellationHandler {
@@ -204,7 +228,7 @@ public final class SceneAds {
         }
     }
 
-    private func receive(_ event: ProviderInterstitialEvent, attempt: PresentationAttempt) {
+    private func receive(_ event: ProviderRewardedEvent, attempt: PresentationAttempt) {
         switch event {
         case .presentationStarted:
             guard !attempt.started else { return }
@@ -212,11 +236,22 @@ public final class SceneAds {
             client.frequency.commit(attempt.reservation, now: client.clock.now)
             emitPresentation(.presentationStarted, attempt: attempt)
         case .failedToPresent(let failure):
+            attempt.terminalReceived = true
             emitPresentation(.failed, attempt: attempt, failure: failure)
             finish(attempt, outcome: .failed(failure), rollback: true)
         case .dismissed:
+            attempt.terminalReceived = true
             emitPresentation(.dismissed, attempt: attempt)
             finish(attempt, outcome: .dismissed, rollback: !attempt.started)
+        case .rewardEarned(let reward):
+            guard !attempt.rewardRecorded else { return }
+            attempt.rewardRecorded = true
+            let callback = attempt.onReward
+            attempt.onReward = nil
+            let receipt = AdRewardReceipt(opportunityID: attempt.opportunity, placementID: attempt.session.placement.id,
+                                          providerID: attempt.providerID, sceneID: id, reward: reward)
+            emitPresentation(.rewardEarned, attempt: attempt)
+            callback?(receipt)
         case .clicked: emitPresentation(.clicked, attempt: attempt)
         case .impression:
             if !attempt.impressionRecorded {
@@ -229,6 +264,7 @@ public final class SceneAds {
     private func finish(_ attempt: PresentationAttempt, outcome: PresentationOutcome, rollback: Bool) {
         guard !attempt.isFinished else { return }
         attempt.isFinished = true
+        attempt.onReward = nil
         attempt.subscription?.cancel(); attempt.subscription = nil
         attempt.handle.dispose()
         attempt.session.handle = nil

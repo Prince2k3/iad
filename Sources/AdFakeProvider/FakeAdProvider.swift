@@ -11,16 +11,20 @@ public enum FakeAdResult: Sendable {
 }
 
 /// Network-free provider with FIFO scripts and independently controllable retained handles.
-@MainActor public final class FakeAdProvider: BannerProviding, InterstitialProviding {
+@MainActor public final class FakeAdProvider: BannerProviding, InterstitialProviding, RewardedProviding {
     public let id: ProviderID
     public let capabilities: ProviderCapabilities
     public let clock: any AdClock
     public var bannerResults: [FakeAdResult] = []
     public var interstitialResults: [FakeAdResult] = []
+    public var rewardedResults: [FakeAdResult] = []
     public var initializationResult: FakeAdResult = .ready()
     public private(set) var initializeCount = 0
     public private(set) var bannerLoadCount = 0
     public private(set) var interstitialLoadCount = 0
+    public private(set) var rewardedLoadCount = 0
+    public private(set) var rewardedCreationCount = 0
+    public private(set) var rewardedDisposalCount = 0
     public private(set) var presentationCount = 0
     public private(set) var bannerCreationCount = 0
     public private(set) var bannerDisposalCount = 0
@@ -29,6 +33,7 @@ public enum FakeAdResult: Sendable {
     /// Active handles only. Disposed handles are removed synchronously.
     public private(set) var bannerSessions: [FakeBannerSession] = []
     public private(set) var interstitials: [FakeInterstitial] = []
+    public private(set) var rewardedAds: [FakeRewarded] = []
 
     public init(id: ProviderID = ProviderID("fake"), clock: any AdClock = SystemAdClock(),
                 capabilities: ProviderCapabilities = ProviderCapabilities(formats: Set(AdFormat.allCases))) {
@@ -39,7 +44,7 @@ public enum FakeAdResult: Sendable {
         _ = try await resolve(initializationResult)
     }
     public func makeBanner(placement: AdPlacement) throws -> any ProviderBannerSession {
-        guard capabilities.formats.contains(placement.format), placement.format != .interstitial else {
+        guard capabilities.formats.contains(placement.format), (placement.format == .adaptiveBanner || placement.format == .mediumRectangle) else {
             throw AdFailure(kind: .invalidConfiguration, message: "Unsupported fake banner format", providerID: id)
         }
         let session = FakeBannerSession(provider: self, placement: placement)
@@ -67,6 +72,23 @@ public enum FakeAdResult: Sendable {
     fileprivate func removeInterstitial(_ handle: FakeInterstitial) {
         interstitials.removeAll { $0 === handle }
         interstitialDisposalCount += 1
+    }
+    public func loadRewarded(placement: AdPlacement, requestID: RequestID) async throws -> any ProviderRewarded {
+        guard placement.format == .rewarded, capabilities.formats.contains(.rewarded) else {
+            throw AdFailure(kind: .invalidConfiguration, message: "Unsupported fake rewarded format", providerID: id)
+        }
+        rewardedLoadCount += 1
+        let result = rewardedResults.isEmpty ? .ready() : rewardedResults.removeFirst()
+        let lifetime = try await resolve(result)
+        try Task.checkCancellation()
+        let handle = FakeRewarded(provider: self, expiresAt: clock.now + lifetime) { [weak self] in self?.presentationCount += 1 }
+        rewardedCreationCount += 1
+        rewardedAds.append(handle)
+        return handle
+    }
+    fileprivate func removeRewarded(_ handle: FakeRewarded) {
+        rewardedAds.removeAll { $0 === handle }
+        rewardedDisposalCount += 1
     }
     fileprivate func nextBannerResult() -> FakeAdResult {
         bannerLoadCount += 1
@@ -217,10 +239,72 @@ public enum FakeAdResult: Sendable {
     }
 }
 
+@MainActor public final class FakeRewarded: ProviderRewarded {
+    private weak var provider: FakeAdProvider?
+    public let expiresAt: TimeInterval
+    public private(set) var isDisposed = false
+    public private(set) var isPresented = false
+    public private(set) var presentationCount = 0
+    public var allowsPresentation = true
+    public var presentationFailure: AdFailure?
+    public var automaticallyEmitsImpression = true
+    public var observerCount: Int { observers.count }
+    public let viewController: UIViewController
+    private var observers: [UUID: @MainActor (ProviderRewardedEvent) -> Void] = [:]
+    private let onPresent: @MainActor () -> Void
+    fileprivate init(provider: FakeAdProvider, expiresAt: TimeInterval, onPresent: @escaping @MainActor () -> Void) {
+        self.provider = provider; self.expiresAt = expiresAt; self.onPresent = onPresent
+        let controller = FakeAdViewController(text: "Test Rewarded Advertisement", accessibilityID: "iad.fake.rewarded")
+        viewController = controller
+        controller.onReward = { [weak self] in self?.earnReward(AdReward(amount: 1, type: "reward")) }
+        controller.onDismiss = { [weak self] in self?.dismiss() }
+    }
+    public func canPresent(from presenter: UIViewController) -> Bool {
+        !isDisposed && !isPresented && allowsPresentation && presenter.viewIfLoaded?.window != nil && presenter.presentedViewController == nil
+    }
+    public func observe(_ callback: @escaping @MainActor (ProviderRewardedEvent) -> Void) -> AdSubscription {
+        guard !isDisposed else { return AdSubscription {} }
+        let id = UUID(); observers[id] = callback
+        return AdSubscription { [weak self] in self?.observers[id] = nil }
+    }
+    public func present(from presenter: UIViewController) {
+        guard canPresent(from: presenter) else {
+            emit(.failedToPresent(AdFailure(kind: .presentation, message: "Fake presenter is unavailable"))); return
+        }
+        if let presentationFailure { emit(.failedToPresent(presentationFailure)); return }
+        isPresented = true; presentationCount += 1; onPresent()
+        viewController.modalPresentationStyle = .fullScreen
+        presenter.present(viewController, animated: false)
+        emit(.presentationStarted)
+        if automaticallyEmitsImpression && isPresented && !isDisposed { emit(.impression) }
+    }
+    public func emit(_ event: ProviderRewardedEvent) {
+        guard !isDisposed else { return }
+        let snapshot = observers
+        for (id, callback) in snapshot where observers[id] != nil { callback(event) }
+    }
+    public func earnReward(_ reward: AdReward) { emit(.rewardEarned(reward)) }
+    public func fail(_ failure: AdFailure) { emit(.failedToPresent(failure)) }
+    public func dismiss() {
+        guard !isDisposed, isPresented else { return }
+        isPresented = false
+        viewController.dismiss(animated: false)
+        emit(.dismissed)
+    }
+    public func dispose() {
+        guard !isDisposed else { return }
+        isDisposed = true
+        if isPresented { viewController.dismiss(animated: false) }
+        isPresented = false; observers.removeAll()
+        provider?.removeRewarded(self)
+    }
+}
+
 @MainActor final class FakeAdViewController: UIViewController {
     private let text: String
     private let accessibilityID: String
     var onDismiss: (@MainActor () -> Void)?
+    var onReward: (@MainActor () -> Void)?
     var onInteraction: (@MainActor (Bool) -> Void)?
     private var isExpanded = false
     init(text: String, accessibilityID: String) {
@@ -241,6 +325,13 @@ public enum FakeAdResult: Sendable {
             button.setTitle("Expand Ad", for: .normal)
             button.accessibilityIdentifier = "iad.fake.expand"
             button.addTarget(self, action: #selector(toggleInteraction(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(button)
+        }
+        if onReward != nil {
+            let button = UIButton(type: .system)
+            button.setTitle("Earn Reward", for: .normal)
+            button.accessibilityIdentifier = "iad.fake.earnReward"
+            button.addTarget(self, action: #selector(earnReward), for: .touchUpInside)
             stack.addArrangedSubview(button)
         }
         if onDismiss != nil {
@@ -265,5 +356,6 @@ public enum FakeAdResult: Sendable {
         view.backgroundColor = isExpanded ? .systemYellow : .secondarySystemBackground
         onInteraction?(isExpanded)
     }
+    @objc private func earnReward() { onReward?() }
     @objc private func closeAd() { onDismiss?() }
 }

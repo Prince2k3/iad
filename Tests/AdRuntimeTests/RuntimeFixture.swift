@@ -14,6 +14,7 @@ final class RuntimeFixture {
     let scene: SceneAds
     let banner = PlacementID("banner")
     let interstitial = PlacementID("interstitial")
+    let rewarded = PlacementID("rewarded")
     var events: [AdEvent] = []
     private var subscription: AdSubscription?
     private(set) var window: UIWindow?
@@ -30,7 +31,8 @@ final class RuntimeFixture {
         let route = AdRoute(providerIDs: route ?? providers.map(\.id))
         client = try AdClient(placements: [
             AdPlacement(id: banner, format: .adaptiveBanner, route: route, policy: policy),
-            AdPlacement(id: interstitial, format: .interstitial, route: route, policy: policy)
+            AdPlacement(id: interstitial, format: .interstitial, route: route, policy: policy),
+            AdPlacement(id: rewarded, format: .rewarded, route: route, policy: policy)
         ], providers: providers, clock: clock, prepareProvider: prepareProvider)
         scene = client.makeScene()
         scene.setActive(true)
@@ -54,6 +56,7 @@ final class RuntimeFixture {
     func drain() async { for _ in 0..<60 { await Task.yield() } }
     func close() {
         provider.interstitials.forEach { $0.dismiss() }
+        provider.rewardedAds.forEach { $0.dismiss() }
         scene.dispose()
         subscription?.cancel(); subscription = nil
         window?.isHidden = true

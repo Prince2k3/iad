@@ -38,6 +38,7 @@ public struct AdEvent: Equatable, Sendable {
         public static let impression = Self("impression")
         public static let clicked = Self("clicked")
         public static let presentationStarted = Self("presentationStarted")
+        public static let rewardEarned = Self("rewardEarned")
         public static let dismissed = Self("dismissed")
         public static let skipped = Self("skipped")
         public static let cancelled = Self("cancelled")

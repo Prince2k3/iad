@@ -9,7 +9,7 @@ public enum InterstitialState: Equatable, Sendable {
 final class InterstitialSession {
     let placement: AdPlacement
     var state: InterstitialState = .idle
-    var handle: (any ProviderInterstitial)?
+    var handle: FullScreenHandle?
     var providerID: ProviderID?
     var requestID: RequestID?
     var generation = UUID()

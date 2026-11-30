@@ -3,12 +3,8 @@ import AdCore
 import AdRuntime
 import AdUIKit
 
-private struct SceneAdsKey: EnvironmentKey { static let defaultValue: SceneAds? = nil }
 public extension EnvironmentValues {
-    var sceneAds: SceneAds? {
-        get { self[SceneAdsKey.self] }
-        set { self[SceneAdsKey.self] = newValue }
-    }
+    @Entry var sceneAds: SceneAds? = nil
 }
 
 @MainActor public struct AdBanner: View {

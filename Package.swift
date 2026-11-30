@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 let package = Package(
-    name: "iAd", platforms: [.iOS(.v17)],
+    name: "iAd", platforms: [.iOS(.v18)],
     products: ["AdCore", "AdRuntime", "AdUIKit", "AdSwiftUI", "AdFakeProvider", "AdTesting"].map { .library(name: $0, targets: [$0]) },
     targets: [
         .target(name: "AdCore"),

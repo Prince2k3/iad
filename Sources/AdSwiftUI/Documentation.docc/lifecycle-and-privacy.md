@@ -1,0 +1,44 @@
+# Managing lifecycle and privacy
+
+Keep advertising subordinate to the application's content and scene lifecycle.
+
+## Choose the right ownership scope
+
+Retain one `AdClient` for application-wide configuration and policy. Each actual `UIWindowScene` owns one `SceneAds` context. Each mounted banner owns a separate host session and provider view.
+
+In SwiftUI, `.adHost(client:)` acquires and retains the context for its actual scene. Multiple roots in the same scene share that context; the last owner disposes it. `.adHost(sceneAds)` accepts a caller-owned context, which the caller must dispose when its scene disconnects.
+
+In UIKit, retain the context in a `UIWindowSceneDelegate`, register a controller from its own window, forward activation with `setActive(_:)`, and call `dispose()` on disconnection. The library does not search application-global windows for a presenter.
+
+## Preserve content layout
+
+Banners collapse when no valid creative is available. `.reserve(height:)` provides an explicit alternative. Adaptive width comes from the host's safe area; medium rectangles require at least 300 points of available width.
+
+For a persistent banner next to a native root `TabView`, compose a vertical stack with the tab view and `AdBanner` as siblings. A native tab bar can ignore an ancestor's safe-area inset. Use `.adBanner` on ordinary screen content.
+
+## Prepare before the transition
+
+Call `prepare(_:)` ahead of a natural break. At the break, call `presentIfReady(_:opportunity:from:)`. If no ad is ready, presentation skips immediately without waiting for a network request. A later load completion never automatically presents an ad.
+
+Use one `OpportunityID` for one logical transition. The context remembers the most recent 256 opportunity IDs. A loaded handle is single-use. Default interstitial policy allows at most five presentations per process session and requires a 120-second interval, with application-wide accounting.
+
+Cancellation after provider invocation stops waiting but does not force-dismiss SDK UI or release the presentation lock early. SDK terminal callbacks or a matching scene disconnect finish the real presentation lifecycle. A detached presenting view alone is not evidence that an ad ended.
+
+## Gate real SDK requests
+
+Provider eligibility starts as unknown. Unknown or blocked eligibility prevents provider initialization and ad requests. Apply provider settings before initialization through typed adapter configuration and the client's `prepareProvider` hook.
+
+Set `.allowed(revision:)` only after your provider-specific privacy flow permits requests. Change the revision when relevant preferences change so pending requests and unpresented caches cannot reuse stale configuration. ATT authorization and ad-request eligibility are separate decisions.
+
+`client.setDisabled(true)` hides banners, cancels pending work, evicts unpresented inventory, and blocks new presentations. Already-invoked SDK full-screen UI keeps its normal terminal lifecycle. Purchase persistence and consent UX belong to the application.
+
+## Pause and resume activity
+
+Use `sceneAds.activity.canResumeActivity` for gameplay, media, or ongoing work. It requires an active scene with no outstanding interruption tokens. The observable state supports SwiftUI reads, and `observe(_:)` supports UIKit callbacks. Pair application-created interruption tokens with `endInterruption(_:)`.
+
+Provider refresh and impression reporting remain distinct from layout. A view becoming visible is not a provider-recorded impression. Failed initial routes dispose their SDK views before a delayed runtime retry; refresh of a mounted creative follows the provider's declared ownership.
+
+## See Also
+
+- <doc:provider-adapters>
+- <doc:iad-tutorials>

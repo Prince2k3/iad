@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" role="img" aria-labelledby="title desc">
+  <title id="title">iAd application, runtime and provider boundaries</title>
+  <desc id="desc">SwiftUI and UIKit share an advertising runtime that routes placements to a fake provider or the separate External SDK adapter.</desc>
+  <rect width="1200" height="460" rx="24" fill="#f4f7fb"/>
+  <g fill="#17263b" font-family="Helvetica,Arial,sans-serif" text-anchor="middle">
+    <text x="600" y="58" font-size="32" font-weight="700">One placement API, independently selected providers</text>
+    <g fill="#fff" stroke="#3776c8" stroke-width="3">
+      <rect x="60" y="126" width="250" height="78" rx="14"/>
+      <rect x="60" y="256" width="250" height="78" rx="14"/>
+      <rect x="450" y="180" width="300" height="100" rx="14"/>
+      <rect x="890" y="126" width="250" height="78" rx="14"/>
+      <rect x="890" y="256" width="250" height="78" rx="14"/>
+    </g>
+    <g font-size="24" font-weight="600">
+      <text x="185" y="174">SwiftUI</text><text x="185" y="304">UIKit</text>
+      <text x="600" y="224">Shared runtime</text>
+      <text x="1015" y="174">Fake provider</text><text x="1015" y="304">External SDK adapter</text>
+    </g>
+    <text x="600" y="255" font-size="17">App → Scene → Host</text>
+    <text x="600" y="403" font-size="21">Content owns the experience. Adapters own SDK behavior.</text>
+  </g>
+  <g fill="none" stroke="#3776c8" stroke-width="4">
+    <path d="M310 165H370V230H440M310 295H370V230"/>
+    <path d="M750 230H820V165H880M820 230V295H880"/>
+    <path d="m430 220 10 10-10 10m440-85 10 10-10 10m0 110 10 10-10 10"/>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+@Tutorial(time: 15) {
+    @Intro(title: "Add iAd to a SwiftUI app") {
+        Build an iOS 18 SwiftUI app that shows a local banner and offers a prepared interstitial at a natural transition. No ad account or network access is required.
+    }
+
+    @Section(title: "Register placements and install a scene host") {
+        @ContentAndMedia {
+            Create an iOS 18 SwiftUI app and add the root package's AdCore, AdRuntime, AdSwiftUI, and AdFakeProvider products to its target. The application's client owns configuration; each real window receives a separate scene context.
+
+            @Image(source: "iad-architecture.svg", alt: "SwiftUI routes placements through a shared runtime to a fake provider.")
+        }
+        @Steps {
+            @Step {
+                Add DemoConfiguration.swift. Define stable placement IDs and configure the fake provider. Its explicit allowed eligibility is appropriate because this provider performs no network or tracking work.
+
+                @Code(name: "DemoConfiguration.swift", file: "demo-configuration.swift")
+            }
+            @Step {
+                Replace the generated app declaration with ExampleApp. Keep one client outside WindowGroup content and install adHost(client:) at each root. The host acquires a context from that root's actual UIWindowScene.
+
+                @Code(name: "ExampleApp.swift", file: "swiftui-app.swift")
+            }
+            @Step {
+                Add ContentScreen.swift. Apply the banner modifier to the screen content. Run the app and confirm the labeled test advertisement appears below the list without covering it. Empty inventory would collapse the banner's occupied space.
+
+                @Code(name: "ContentScreen.swift", file: "swiftui-banner.swift")
+            }
+        }
+    }
+
+    @Section(title: "Present at a natural break") {
+        @ContentAndMedia {
+            Loading and presentation are separate operations. Missing inventory should never make the user wait at a transition.
+        }
+        @Steps {
+            @Step {
+                Replace ContentScreen.swift with this version. Tap Prepare ad, then Complete item. Close the fake interstitial and confirm the item advances. Complete another item without preparing: the single-use ad is unavailable and the item still advances immediately. Default cooldown and session limits also apply.
+
+                @Code(name: "ContentScreen.swift", file: "swiftui-interstitials.swift")
+            }
+            @Step {
+                For a tab-based root, compose the tab view and persistent banner as siblings inside a vertical stack, then install adHost(client:) outside TabbedScreen. This keeps a single footer host alive across tab selection and avoids native tab-bar inset behavior.
+
+                @Code(name: "TabbedScreen.swift", file: "swiftui-tabs.swift")
+            }
+        }
+    }
+}

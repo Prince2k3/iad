@@ -1,0 +1,14 @@
+@Tutorials(name: "iAd") {
+    @Intro(title: "Build advertising around your content") {
+        Learn how to register placements, integrate banners, and present prepared interstitials in SwiftUI and UIKit. Start with deterministic local creatives, then choose an external provider at the application boundary.
+
+        @Image(source: "iad-architecture.svg", alt: "SwiftUI and UIKit share one runtime with separate fake and external providers.")
+    }
+
+    @Chapter(name: "Integrate a local provider") {
+        @Image(source: "iad-architecture.svg", alt: "App, scene, and host ownership are shared across UI frameworks.")
+        @TutorialReference(tutorial: "doc:swiftui-integration")
+        @TutorialReference(tutorial: "doc:uikit-integration")
+    }
+
+}

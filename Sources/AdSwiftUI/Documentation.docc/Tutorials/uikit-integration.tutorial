@@ -1,0 +1,48 @@
+@Tutorial(time: 20) {
+    @Intro(title: "Add iAd to a UIKit app") {
+        Use the same placements and runtime in a UIKit app with a retained banner container and explicit scene lifecycle forwarding.
+    }
+
+    @Section(title: "Set up application and scene ownership") {
+        @ContentAndMedia {
+            Create an iOS 18 UIKit app using the scene lifecycle. Add AdCore, AdRuntime, AdUIKit, and AdFakeProvider to the target. Remove the generated storyboard entry and storyboard-based root configuration so the scene delegate can install the programmatic root. Enable a default application scene configuration in the app's Info settings.
+
+            @Image(source: "iad-architecture.svg", alt: "UIKit shares the application client while each window owns a separate scene context.")
+        }
+        @Steps {
+            @Step {
+                Add DemoConfiguration.swift. It is the same configuration used by the SwiftUI tutorial; UIKit does not need a different provider or request policy.
+
+                @Code(name: "DemoConfiguration.swift", file: "demo-configuration.swift")
+            }
+            @Step {
+                Replace the app delegate with ExampleAppDelegate. It owns one client for the entire application and selects ExampleSceneDelegate for each connecting scene.
+
+                @Code(name: "ExampleAppDelegate.swift", file: "uikit-app-delegate.swift")
+            }
+            @Step {
+                Add ExampleSceneDelegate. Install a content container, retain SceneAds, register the visible root from its own window, and forward activation and disconnection. AdContainerViewController adjusts content safe-area insets as banner availability changes.
+
+                @Code(name: "ExampleSceneDelegate.swift", file: "uikit-scene-delegate.swift")
+            }
+        }
+    }
+
+    @Section(title: "Prepare and present from your controller") {
+        @ContentAndMedia {
+            Feature controllers receive their scene context directly. The explicit presenter belongs to the same window; the runtime never searches global application windows.
+        }
+        @Steps {
+            @Step {
+                Add ExampleContentController, then run the app. Tap Prepare ad followed by Complete item. Close the test creative and verify the item advances. Repeat without another preload to observe an immediate skipped result rather than a network wait.
+
+                @Code(name: "ExampleContentController.swift", file: "uikit-content.swift")
+            }
+            @Step {
+                Review the scene's teardown. Call dispose only when the scene actually disconnects; a full-screen ad can temporarily detach the presenting view from its window without ending the ad. For custom inline placement, embed AdBannerViewController with normal child containment and observe onHeightChange.
+
+                @Code(name: "ExampleSceneDelegate.swift", file: "uikit-scene-delegate.swift")
+            }
+        }
+    }
+}

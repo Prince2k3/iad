@@ -8,6 +8,37 @@ import AdTesting
 
 @Suite(.serialized) @MainActor
 struct ClientPresentationLeaseTests {
+    @Test(arguments: [AdFormat.interstitial, .rewarded])
+    func externalUIExcludesEveryProviderAndNewSceneUntilExplicitCancellation(format: AdFormat) async throws {
+        let fixture = try LeaseFixture()
+        defer { fixture.close() }
+        #expect(await fixture.first.prepare(fixture.id(0, format)))
+        #expect(await fixture.second.prepare(fixture.id(1, format)))
+        let scope = try #require(fixture.client.beginPresentationExclusion())
+        #expect(fixture.first.activity.isInterrupted)
+        #expect(fixture.second.activity.isInterrupted)
+        #expect(await fixture.present(fixture.first, index: 0, format: format) == .skipped(.busy))
+        #expect(await fixture.present(fixture.second, index: 1, format: format) == .skipped(.busy))
+        let fresh = fixture.client.makeScene()
+        fresh.setActive(true)
+        defer { fresh.dispose() }
+        #expect(fresh.registerAnchor(try #require(fixture.windows[1].rootViewController)))
+        #expect(fresh.activity.isInterrupted)
+        #expect(await fresh.prepare(fixture.id(1, format)))
+        #expect(await fixture.present(fresh, index: 1, format: format) == .skipped(.busy))
+        #expect(fixture.providers.allSatisfy { $0.presentationCount == 0 })
+        scope.cancel(); scope.cancel()
+        #expect(!fixture.first.activity.isInterrupted)
+        #expect(!fixture.second.activity.isInterrupted)
+        #expect(!fresh.activity.isInterrupted)
+        let task = Task { await fixture.present(fixture.first, index: 0, format: format) }
+        await fixture.drain()
+        #expect(fixture.providers[0].presentationCount == 1)
+        #expect(fixture.client.beginPresentationExclusion() == nil)
+        fixture.dismiss(0, format)
+        #expect(await task.value == .dismissed)
+    }
+
     @Test func onlyTheOwningTokenCanReleaseTheClientLease() throws {
         let fixture = try LeaseFixture()
         defer { fixture.close() }

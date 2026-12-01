@@ -29,6 +29,8 @@ public final class AdClient {
     private var presentingScenes: [ObjectIdentifier: SceneAds] = [:]
     private var providerReservations: Set<ProviderID> = []
     private var fullScreenLease: UUID?
+    private var presentationExclusion: UUID?
+    private var excludedActivities: [ObjectIdentifier: (activity: ActivityState, token: UUID)] = [:]
 
     public init(placements: [AdPlacement], providers: [any AdProvider],
                 clock: any AdClock = SystemAdClock(),
@@ -86,6 +88,7 @@ public final class AdClient {
         if let existing = scenes[id]?.value, !existing.isDisposed { return existing }
         let scene = SceneAds(id: id, client: self)
         scenes[id] = WeakScene(scene)
+        if let exclusion = presentationExclusion { interruptForPresentationExclusion(scene, owner: exclusion) }
         return scene
     }
 
@@ -147,6 +150,46 @@ public final class AdClient {
         }
         try await task.value
         guard allowed(id), self.generation(id) == generation else { throw CancellationError() }
+    }
+
+    /// Reserves presentation across all providers while application-owned UI is opening or visible.
+    /// Returns nil while another full-screen ad or exclusion owns the client lease.
+    /// Explicitly cancel the returned token when the UI operation finishes, including failure paths
+    /// (for example, with defer). Releasing the token itself does not end the exclusion.
+    public func beginPresentationExclusion() -> AdSubscription? {
+        guard let owner = acquireFullScreenLease() else { return nil }
+        presentationExclusion = owner
+        // Activity observers can synchronously create scenes; register the ownership first.
+        for scene in scenes.values.compactMap(\.value) {
+            interruptForPresentationExclusion(scene, owner: owner)
+        }
+        return AdSubscription { [weak self] in self?.endPresentationExclusion(owner) }
+    }
+
+    private func interruptForPresentationExclusion(_ scene: SceneAds, owner: UUID) {
+        guard presentationExclusion == owner, !scene.isDisposed else { return }
+        let activity = scene.activity
+        let id = ObjectIdentifier(activity)
+        guard excludedActivities[id] == nil else { return }
+        let token = activity.beginInterruption()
+        // beginInterruption delivers public observers before returning its token. If an
+        // observer ended or replaced this exclusion, balance only the old interruption.
+        guard presentationExclusion == owner else {
+            activity.endInterruption(token)
+            return
+        }
+        excludedActivities[id] = (activity, token)
+    }
+
+    private func endPresentationExclusion(_ owner: UUID) {
+        guard presentationExclusion == owner else { return }
+        let activities = Array(excludedActivities.values)
+        excludedActivities.removeAll()
+        presentationExclusion = nil
+        releaseFullScreenLease(owner)
+        // Ending activity can reenter and acquire a new SDK lease or exclusion. All old
+        // ownership is cleared before notifications; each activity token remains isolated.
+        for entry in activities { entry.activity.endInterruption(entry.token) }
     }
 
     /// One application-wide presentation, independently of the SDK's own concurrency limit.

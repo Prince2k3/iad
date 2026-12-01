@@ -287,23 +287,22 @@ For a custom inline layout, embed `AdBannerViewController(placement:ads:)` using
 
 ## DocC documentation and tutorials
 
+Browse the [documentation](https://prince2k3.github.io/iad/documentation/iad), [API reference](https://prince2k3.github.io/iad/documentation), and [tutorials](https://prince2k3.github.io/iad/tutorials/iad-tutorials) online. Download the DocC archive from the [Documentation workflow](https://github.com/Prince2k3/iad/actions/workflows/documentation.yml).
+
 The package includes a native DocC catalog in `Sources/iAd/Documentation.docc`, with API documentation, lifecycle/provider guides, and two guided tutorials:
 
 1. **Add iAd to a SwiftUI app** — register placements, display a banner, and present at a natural break.
 2. **Add iAd to a UIKit app** — own scenes, install a container, and manage controller presentation.
 
-Each tutorial includes complete Swift code listings. In Xcode, select the **iAd** scheme and choose **Product → Build Documentation**. To build from the command line:
+Each tutorial includes complete Swift code listings. In Xcode, select the **iAd** scheme and choose **Product → Build Documentation**. To build the combined API reference and static site locally, install XcodeGen and run:
 
 ```sh
-xcodegen generate --spec Examples/project.yml
-xcodebuild docbuild \
-  -project Examples/iAdExamples.xcodeproj \
-  -scheme iAd \
-  -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath .build/documentation
+Scripts/build-documentation.sh iad
 ```
 
-Open the generated `iAd.doccarchive` in Xcode's documentation viewer and start with **iAd tutorials**.
+Open `.build/documentation/iAd.doccarchive` in Xcode's documentation viewer, or serve `.build/documentation/site` under `/iad/` to preview the website.
+
+GitHub Actions runs simulator tests and builds DocC on pull requests and pushes to `main`. Documentation from `main` is published to GitHub Pages. Documentation archives and test results are available as workflow artifacts.
 
 ## Example applications and tests
 

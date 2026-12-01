@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: iOS tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Select an iOS simulator
+        id: simulator
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          devices = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "--json"]))["devices"]
+          candidates = []
+          for runtime, entries in devices.items():
+              if ".iOS-" not in runtime:
+                  continue
+              version = tuple(int(part) for part in runtime.split(".iOS-")[1].split("-"))
+              for device in entries:
+                  if device["name"].startswith("iPhone"):
+                      candidates.append((version, device["udid"]))
+          if not candidates:
+              raise SystemExit("No available iOS simulator")
+          # Exercise the minimum OS family when the image includes it.
+          minimum = [entry for entry in candidates if entry[0][0] == 18]
+          version, udid = sorted(minimum or candidates)[0]
+          print(f"Using iOS {'.'.join(map(str, version))}: {udid}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"udid={udid}\n")
+          PY
+      - name: Run core tests
+        env:
+          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+        run: Scripts/test-core.sh "$SIMULATOR_UDID" -only-testing:iAdVerification -collect-test-diagnostics never SWIFT_EMIT_LOC_STRINGS=NO
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: .build/results/*.xcresult
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,6 +1,6 @@
 # Installing iAd
 
-Choose the SDK-free root package or add optional AdMob and consent packages from a local checkout.
+Install the SDK-free root package and select external providers separately.
 
 ## Requirements
 
@@ -19,6 +19,10 @@ In Xcode, choose File > Add Package Dependencies and enter `https://github.com/P
 | AdFakeProvider | Scriptable local creatives with visible expansion and close controls |
 | AdTesting | Manual clock and event recorder for deterministic tests |
 
+## Add an external provider
+
+Add the provider's own repository URL in Xcode and choose its library products. Follow that repository's SDK-specific installation and privacy instructions. The root package does not contain provider SDK packages.
+
 ## Run the examples
 
 With XcodeGen installed:
@@ -28,7 +32,7 @@ xcodegen generate --spec Examples/project.yml
 open Examples/iAdExamples.xcodeproj
 ```
 
-Choose `SwiftUIFake` or `UIKitFake`.
+Choose `SwiftUIFake` or `UIKitFake`. SDK-backed examples belong to the external provider repositories.
 
 ## See Also
 

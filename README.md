@@ -22,7 +22,7 @@ Inspired by the original iAd integration principles: small APIs, content-first l
 - Swift 6 language mode and a compatible Xcode toolchain. Verified with Xcode 27.2.
 - Swift Package Manager. XcodeGen is needed only to generate this repository's example projects.
 
-Supported formats: adaptive banners, fixed 300 × 250 rectangles, interstitials, and opt-in rewarded ads. The root package has no third-party SDK dependencies. A deterministic fake provider is included; AdMob is a separate package.
+Supported formats: adaptive banners, fixed 320 × 50 banners, fixed 300 × 250 rectangles, interstitials, and opt-in rewarded ads. The root package has no third-party SDK dependencies. A deterministic fake provider is included; external SDK integrations are separate repositories.
 
 ## Installation
 
@@ -42,6 +42,15 @@ Add the products your application imports:
 | `AdTesting` | Manual clock and event recorder for tests |
 
 For a package manifest, use `.package(url: "https://github.com/Prince2k3/iad.git", branch: "main")` and reference products with the package identity `iad`, for example `.product(name: "AdSwiftUI", package: "iad")`.
+
+### External providers
+
+Provider integrations live in independent repositories. Select the products you need at the application boundary; SwiftUI/UIKit placement calls remain provider-neutral.
+
+- [AdMob and optional consent](https://github.com/Prince2k3/iad-admob)
+- [Unity Ads](https://github.com/Prince2k3/iad-unityads)
+
+The adapter repositories contain SDK installation, configuration, privacy, examples, and compatibility details. They remain private evaluation candidates until their referenced core revision is published.
 
 ## Shared configuration
 
@@ -323,7 +332,7 @@ xcodegen generate --spec Examples/project.yml
 open Examples/iAdExamples.xcodeproj
 ```
 
-Choose **SwiftUIFake** or **UIKitFake**.
+Choose **SwiftUIFake** or **UIKitFake**. Real-provider examples and verification suites live in their respective adapter repositories.
 
 With an available simulator UDID:
 
@@ -331,4 +340,4 @@ With an available simulator UDID:
 Scripts/test-core.sh "$IAD_SIMULATOR_UDID"
 ```
 
-The core suite covers lifecycle, timeouts, fallback, layout, interruption handling, SwiftUI ownership, and actual iPad window isolation. Adapter facade tests run independently of real inventory; Google UI smoke tests explicitly skip when required consent or inventory is unavailable.
+The core suite covers lifecycle, timeouts, fallback, layout, interruption handling, SwiftUI ownership, and iPad window isolation. Adapter repositories separately verify their SDK bridges and test-mode inventory.

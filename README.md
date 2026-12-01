@@ -1,15 +1,3 @@
----
-title: iAd
-tags: [iad, swiftui, uikit, advertising]
-created: 2026-11-30
-updated: 2026-11-30
-status: active
-type: guide
-related:
-  - "[[Sources/AdSwiftUI/AdBanner.swift]]"
-  - "[[Sources/AdUIKit/AdContainerViewController.swift]]"
----
-
 # iAd
 
 Provider-agnostic advertising for SwiftUI and UIKit. Declare where ads belong; iAd manages loading, scene ownership, adaptive layout, and deliberate presentation through independently selected providers.
@@ -19,16 +7,14 @@ Inspired by the original iAd integration principles: small APIs, content-first l
 ## Requirements
 
 - iOS / iPadOS 18 or later.
-- Swift 6 language mode and a compatible Xcode toolchain. Verified with Xcode 27.2.
-- Swift Package Manager. XcodeGen is needed only to generate this repository's example projects.
+- Swift 6.
+- Swift Package Manager.
 
 Supported formats: adaptive banners, fixed 320 × 50 banners, fixed 300 × 250 rectangles, interstitials, and opt-in rewarded ads. The root package has no third-party SDK dependencies. A deterministic fake provider is included; external SDK integrations are separate repositories.
 
 ## Installation
 
-### Root package
-
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/Prince2k3/iad.git`, and select the `main` branch for the development version.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/Prince2k3/iad.git`, and select version **0.5.0**.
 
 Add the products your application imports:
 
@@ -41,7 +27,7 @@ Add the products your application imports:
 | `AdFakeProvider` | Network-free provider for development and previews |
 | `AdTesting` | Manual clock and event recorder for tests |
 
-For a package manifest, use `.package(url: "https://github.com/Prince2k3/iad.git", branch: "main")` and reference products with the package identity `iad`, for example `.product(name: "AdSwiftUI", package: "iad")`.
+For a package manifest, use `.package(url: "https://github.com/Prince2k3/iad.git", exact: "0.5.0")` and reference products with the package identity `iad`, for example `.product(name: "AdSwiftUI", package: "iad")`.
 
 ### External providers
 
@@ -50,7 +36,7 @@ Provider integrations live in independent repositories. Select the products you 
 - [AdMob and optional consent](https://github.com/Prince2k3/iad-admob)
 - [Unity Ads](https://github.com/Prince2k3/iad-unityads)
 
-The adapter repositories contain SDK installation, configuration, privacy, examples, and compatibility details. They remain private evaluation candidates until their referenced core revision is published.
+Each provider repository includes installation instructions, configuration, and examples.
 
 ## Shared configuration
 
@@ -320,10 +306,14 @@ Each tutorial includes complete Swift code listings. In Xcode, select the **AdSw
 
 ```sh
 xcodegen generate --spec Examples/project.yml
-xcodebuild docbuild   -project Examples/iAdExamples.xcodeproj   -scheme AdSwiftUI   -destination 'generic/platform=iOS Simulator'   -derivedDataPath .build/documentation
+xcodebuild docbuild \
+  -project Examples/iAdExamples.xcodeproj \
+  -scheme AdSwiftUI \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath .build/documentation
 ```
 
-Open the generated `AdSwiftUI.doccarchive` from the build's products in Xcode's documentation viewer and start with **iAd tutorials**. The catalog lives in the package source tree; `/docs/` remains local and ignored.
+Open the generated `AdSwiftUI.doccarchive` in Xcode's documentation viewer and start with **iAd tutorials**.
 
 ## Example applications and tests
 

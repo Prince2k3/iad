@@ -9,6 +9,16 @@ import AdCore
         #expect(!AdFormat.adaptiveBanner.fits(availableWidth: .infinity))
         #expect(!AdFormat.adaptiveBanner.fits(availableWidth: 0))
     }
+    @Test func standardBannerRequiresFinite320PointWidth() {
+        for width: CGFloat in [-1, 0, 319.99, .infinity, -.infinity, .nan] {
+            #expect(!AdFormat.standardBanner.fits(availableWidth: width))
+        }
+        #expect(AdFormat.standardBanner.fits(availableWidth: 320))
+        #expect(AdFormat.standardBanner.fits(availableWidth: 800))
+        #expect(AdFormat.standardBanner.rawValue == "standardBanner")
+        #expect(AdFormat.adaptiveBanner.rawValue == "adaptiveBanner")
+        #expect(AdFormat.mediumRectangle.rawValue == "mediumRectangle")
+    }
     @Test func identifiersPreserveIdentity() {
         #expect(PlacementID("footer") == PlacementID(rawValue: "footer"))
         #expect(ProviderID("fake") == ProviderID(rawValue: "fake"))

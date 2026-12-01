@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import AdCore
 @testable import AdRuntime
@@ -51,6 +52,27 @@ struct RouteLoaderTests {
         fixture.clock.advance(by: .seconds(1))
         #expect(await task.value == false)
         #expect(fixture.provider.interstitialLoadCount == 1)
+    }
+
+    @Test func standardBannerRoutesToFallbackAndReportsFixedCreativeSize() async throws {
+        let clock = ManualAdClock()
+        let first = FakeAdProvider(id: ProviderID("first"), clock: clock)
+        let second = FakeAdProvider(id: ProviderID("second"), clock: clock)
+        first.bannerResults = [.noFill()]
+        let placement = AdPlacement(id: PlacementID("standard"), format: .standardBanner,
+                                    route: AdRoute(providerIDs: [first.id, second.id]))
+        let client = try AdClient(placements: [placement], providers: [first, second], clock: clock)
+        for provider in [first, second] { client.setEligibility(.allowed(revision: 1), for: provider.id) }
+        let scene = client.makeScene(); scene.setActive(true)
+        defer { scene.dispose() }
+        let banner = try scene.makeBanner(placement.id)
+        banner.update(width: 500, visible: true)
+        for _ in 0..<100 { await Task.yield() }
+        #expect(first.bannerLoadCount == 1)
+        #expect(second.bannerLoadCount == 1)
+        #expect(first.bannerSessions.isEmpty)
+        #expect(banner.providerController === second.bannerSessions.first?.viewController)
+        #expect(banner.displaySize == CGSize(width: 320, height: 50))
     }
 
     @Test func routeFallsBackInConfiguredOrder() async throws {

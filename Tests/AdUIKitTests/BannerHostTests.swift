@@ -50,6 +50,24 @@ import AdUIKit
         #expect(provider.bannerLoadCount == count)
         container.dispose(); window.isHidden = true
     }
+    @Test func standardBannerIsCenteredAtCreativeSizeInWideHost() async throws {
+        let (_, provider, ads, id) = try configuration(.standardBanner)
+        defer { ads.dispose() }
+        let host = AdBannerViewController(placement: id, ads: ads)
+        host.loadViewIfNeeded()
+        defer { host.dispose() }
+        host.view.frame = CGRect(x: 0, y: 0, width: 600, height: 50)
+        let session = try #require(host.session)
+        session.update(width: 319, visible: true); await drain()
+        #expect(provider.bannerLoadCount == 0)
+        session.update(width: 600, visible: true); await drain()
+        let creative = try #require(provider.bannerSessions.first?.viewController)
+        #expect(session.displaySize == CGSize(width: 320, height: 50))
+        #expect(host.occupiedHeight == 50)
+        #expect(creative.view.frame == CGRect(x: 140, y: 0, width: 320, height: 50))
+        session.update(width: 700, visible: true); await drain()
+        #expect(provider.bannerLoadCount == 1)
+    }
     @Test func rectangleRequiresWidthAndUsesProviderSize() async throws {
         let (_, provider, ads, id) = try configuration(.mediumRectangle)
         let host = AdBannerViewController(placement: id, ads: ads, spacePolicy: .reserve(height: 100))

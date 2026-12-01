@@ -28,6 +28,7 @@ public final class AdClient {
     // Scene IDs may be reused while an older disposed context still owns visible SDK UI.
     private var presentingScenes: [ObjectIdentifier: SceneAds] = [:]
     private var providerReservations: Set<ProviderID> = []
+    private var fullScreenLease: UUID?
 
     public init(placements: [AdPlacement], providers: [any AdProvider],
                 clock: any AdClock = SystemAdClock(),
@@ -61,7 +62,7 @@ public final class AdClient {
                 switch placement.format {
                 case .interstitial: supportsContract = provider is any InterstitialProviding
                 case .rewarded: supportsContract = provider is any RewardedProviding
-                case .adaptiveBanner, .mediumRectangle: supportsContract = provider is any BannerProviding
+                case .adaptiveBanner, .standardBanner, .mediumRectangle: supportsContract = provider is any BannerProviding
                 }
                 guard supportsContract else {
                     throw AdFailure(kind: .invalidConfiguration, message: "Provider does not support the placement format", providerID: id)
@@ -146,6 +147,18 @@ public final class AdClient {
         }
         try await task.value
         guard allowed(id), self.generation(id) == generation else { throw CancellationError() }
+    }
+
+    /// One application-wide presentation, independently of the SDK's own concurrency limit.
+    func acquireFullScreenLease() -> UUID? {
+        guard fullScreenLease == nil else { return nil }
+        let token = UUID()
+        fullScreenLease = token
+        return token
+    }
+    func releaseFullScreenLease(_ token: UUID) {
+        guard fullScreenLease == token else { return }
+        fullScreenLease = nil
     }
 
     func canReserveProvider(_ id: ProviderID) -> Bool { !providerReservations.contains(id) }

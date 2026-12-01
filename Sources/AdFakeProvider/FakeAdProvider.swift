@@ -18,6 +18,8 @@ public enum FakeAdResult: Sendable {
     public var bannerResults: [FakeAdResult] = []
     public var interstitialResults: [FakeAdResult] = []
     public var rewardedResults: [FakeAdResult] = []
+    /// When enabled, tests explicitly finish reward delivery independently of SDK UI dismissal.
+    public var deferredRewardDelivery = false
     public var initializationResult: FakeAdResult = .ready()
     public private(set) var initializeCount = 0
     public private(set) var bannerLoadCount = 0
@@ -44,7 +46,7 @@ public enum FakeAdResult: Sendable {
         _ = try await resolve(initializationResult)
     }
     public func makeBanner(placement: AdPlacement) throws -> any ProviderBannerSession {
-        guard capabilities.formats.contains(placement.format), (placement.format == .adaptiveBanner || placement.format == .mediumRectangle) else {
+        guard capabilities.formats.contains(placement.format), (placement.format == .adaptiveBanner || placement.format == .standardBanner || placement.format == .mediumRectangle) else {
             throw AdFailure(kind: .invalidConfiguration, message: "Unsupported fake banner format", providerID: id)
         }
         let session = FakeBannerSession(provider: self, placement: placement)
@@ -81,7 +83,7 @@ public enum FakeAdResult: Sendable {
         let result = rewardedResults.isEmpty ? .ready() : rewardedResults.removeFirst()
         let lifetime = try await resolve(result)
         try Task.checkCancellation()
-        let handle = FakeRewarded(provider: self, expiresAt: clock.now + lifetime) { [weak self] in self?.presentationCount += 1 }
+        let handle = FakeRewarded(provider: self, expiresAt: clock.now + lifetime, deferredRewardDelivery: deferredRewardDelivery) { [weak self] in self?.presentationCount += 1 }
         rewardedCreationCount += 1
         rewardedAds.append(handle)
         return handle
@@ -152,7 +154,12 @@ public enum FakeAdResult: Sendable {
                 _ = try await provider.resolve(result)
                 guard let self, !self.isDisposed, self.generation == expectedGeneration else { return }
                 let cycle = UUID(); self.currentCycle = cycle
-                let size = self.placement.format == .mediumRectangle ? CGSize(width: 300, height: 250) : CGSize(width: width, height: 50)
+                let size: CGSize
+                switch self.placement.format {
+                case .standardBanner: size = CGSize(width: 320, height: 50)
+                case .mediumRectangle: size = CGSize(width: 300, height: 250)
+                default: size = CGSize(width: width, height: 50)
+                }
                 self.emit(.ready(size: size, cycle: cycle))
             } catch is CancellationError {
             } catch {
@@ -240,6 +247,7 @@ public enum FakeAdResult: Sendable {
 }
 
 @MainActor public final class FakeRewarded: ProviderRewarded {
+    public let rewardDelivery: ProviderRewardDelivery?
     private weak var provider: FakeAdProvider?
     public let expiresAt: TimeInterval
     public private(set) var isDisposed = false
@@ -252,7 +260,8 @@ public enum FakeAdResult: Sendable {
     public let viewController: UIViewController
     private var observers: [UUID: @MainActor (ProviderRewardedEvent) -> Void] = [:]
     private let onPresent: @MainActor () -> Void
-    fileprivate init(provider: FakeAdProvider, expiresAt: TimeInterval, onPresent: @escaping @MainActor () -> Void) {
+    fileprivate init(provider: FakeAdProvider, expiresAt: TimeInterval, deferredRewardDelivery: Bool, onPresent: @escaping @MainActor () -> Void) {
+        rewardDelivery = deferredRewardDelivery ? ProviderRewardDelivery() : nil
         self.provider = provider; self.expiresAt = expiresAt; self.onPresent = onPresent
         let controller = FakeAdViewController(text: "Test Rewarded Advertisement", accessibilityID: "iad.fake.rewarded")
         viewController = controller
@@ -283,7 +292,10 @@ public enum FakeAdResult: Sendable {
         let snapshot = observers
         for (id, callback) in snapshot where observers[id] != nil { callback(event) }
     }
-    public func earnReward(_ reward: AdReward) { emit(.rewardEarned(reward)) }
+    public func earnReward(_ reward: AdReward) {
+        if let rewardDelivery { rewardDelivery.earn(reward) }
+        else { emit(.rewardEarned(reward)) }
+    }
     public func fail(_ failure: AdFailure) { emit(.failedToPresent(failure)) }
     public func dismiss() {
         guard !isDisposed, isPresented else { return }

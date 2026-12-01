@@ -6,6 +6,7 @@ import AdCore
 final class PresentationAttempt {
     let handle: FullScreenHandle
     let providerID: ProviderID
+    let lease: UUID
     let reservation: UUID
     var interruption: UUID?
     let opportunity: OpportunityID
@@ -20,12 +21,14 @@ final class PresentationAttempt {
     var invoked = false
     var rewardRecorded = false
     var terminalReceived = false
-    var onReward: (@MainActor @Sendable (AdRewardReceipt) -> Void)?
+    var rewardDelivery: RewardDeliveryRecord?
+    var usesDeferredRewards = false
 
-    init(handle: FullScreenHandle, providerID: ProviderID, reservation: UUID,
+    init(handle: FullScreenHandle, providerID: ProviderID, reservation: UUID, lease: UUID,
          opportunity: OpportunityID, session: InterstitialSession,
          presenter: UIViewController) {
         self.handle = handle; self.providerID = providerID; self.reservation = reservation
+        self.lease = lease
         self.opportunity = opportunity; self.session = session
         self.presenter = presenter
     }
@@ -48,6 +51,9 @@ final class PresentationAttempt {
     case rewarded(any ProviderRewarded)
     var expiresAt: TimeInterval {
         switch self { case .interstitial(let ad): ad.expiresAt; case .rewarded(let ad): ad.expiresAt }
+    }
+    var rewardDelivery: ProviderRewardDelivery? {
+        switch self { case .interstitial: nil; case .rewarded(let ad): ad.rewardDelivery }
     }
     func canPresent(from presenter: UIViewController) -> Bool {
         switch self { case .interstitial(let ad): ad.canPresent(from: presenter); case .rewarded(let ad): ad.canPresent(from: presenter) }

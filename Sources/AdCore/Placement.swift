@@ -1,10 +1,14 @@
 import Foundation
 
 public enum AdFormat: String, CaseIterable, Hashable, Sendable, Codable {
-    case adaptiveBanner, mediumRectangle, interstitial, rewarded
+    case adaptiveBanner, standardBanner, mediumRectangle, interstitial, rewarded
     public func fits(availableWidth: CGFloat) -> Bool {
         guard availableWidth.isFinite, availableWidth > 0 else { return false }
-        return self != .mediumRectangle || availableWidth >= 300
+        switch self {
+        case .standardBanner: return availableWidth >= 320
+        case .mediumRectangle: return availableWidth >= 300
+        case .adaptiveBanner, .interstitial, .rewarded: return true
+        }
     }
 }
 

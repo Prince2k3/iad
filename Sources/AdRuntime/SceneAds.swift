@@ -49,7 +49,7 @@ public final class SceneAds {
     }
 
     public func makeBanner(_ placementID: PlacementID) throws -> BannerSession {
-        guard !isDisposed, let placement = client.placements[placementID], (placement.format == .adaptiveBanner || placement.format == .mediumRectangle) else {
+        guard !isDisposed, let placement = client.placements[placementID], (placement.format == .adaptiveBanner || placement.format == .standardBanner || placement.format == .mediumRectangle) else {
             throw AdFailure(kind: .invalidConfiguration, message: "Banner placement is missing or has the wrong format")
         }
         let session = BannerSession(placement: placement, scene: self)
@@ -155,17 +155,25 @@ public final class SceneAds {
 
     /// Presents prepared rewarded inventory and delivers a receipt only when the provider earns a reward.
     /// Cancelling the awaiting task returns `.cancelled`; once SDK presentation starts,
-    /// its reservation and reward callback remain alive until a terminal provider event.
+    /// its presentation reservation remains until the terminal provider event. Deferred
+    /// reward callbacks remain alive independently until reward delivery finishes.
     /// Dismissal alone never earns a reward. Reward diagnostics are informational.
+    /// Delivery completion fires exactly once: immediately for skips, at SDK terminal for legacy
+    /// handles, or when a deferred provider's independent reward channel explicitly finishes.
     public func presentRewardedIfReady(_ placementID: PlacementID, opportunity: OpportunityID,
                                       from presenter: UIViewController? = nil,
+                                      onRewardDeliveryFinished: @escaping @MainActor @Sendable () -> Void = {},
                                       onReward: @escaping @MainActor @Sendable (AdRewardReceipt) -> Void) async -> PresentationOutcome {
-        await presentFullScreen(placementID, format: .rewarded, opportunity: opportunity, from: presenter, onReward: onReward)
+        await presentFullScreen(placementID, format: .rewarded, opportunity: opportunity, from: presenter,
+                                onReward: onReward, onRewardDeliveryFinished: onRewardDeliveryFinished)
     }
 
     private func presentFullScreen(_ placementID: PlacementID, format: AdFormat, opportunity: OpportunityID,
                                    from presenter: UIViewController?,
-                                   onReward: (@MainActor @Sendable (AdRewardReceipt) -> Void)?) async -> PresentationOutcome {
+                                   onReward: (@MainActor @Sendable (AdRewardReceipt) -> Void)?,
+                                   onRewardDeliveryFinished: (@MainActor @Sendable () -> Void)? = nil) async -> PresentationOutcome {
+        var ownsCompletion = true
+        defer { if ownsCompletion { onRewardDeliveryFinished?() } }
         guard !isDisposed else { return .skipped(.disposed) }
         guard !Task.isCancelled else { return .cancelled }
         guard client.placements[placementID]?.format == format else { return .skipped(.unsupportedFormat) }
@@ -184,13 +192,18 @@ public final class SceneAds {
         if let reason = client.frequency.reason(policy: session.placement.policy, now: client.clock.now) { return .skipped(reason) }
         let globalProvider = client.providers[providerID]?.capabilities.presentationConcurrency == .application
         guard !globalProvider || client.canReserveProvider(providerID) else { return .skipped(.busy) }
+        guard let lease = client.acquireFullScreenLease() else { return .skipped(.busy) }
         let reservation = client.frequency.reserve()
         let expectedGeneration = client.generation(providerID)
         if globalProvider { client.reserveProvider(providerID) }
-        let attempt = PresentationAttempt(handle: handle, providerID: providerID, reservation: reservation,
+        let attempt = PresentationAttempt(handle: handle, providerID: providerID, reservation: reservation, lease: lease,
                                           opportunity: opportunity,
                                           session: session, presenter: controller)
-        attempt.onReward = onReward
+        if let onRewardDeliveryFinished {
+            attempt.rewardDelivery = RewardDeliveryRecord(opportunity: opportunity, placement: placementID,
+                provider: providerID, scene: id, onReward: onReward, onFinished: onRewardDeliveryFinished)
+            ownsCompletion = false
+        }
         activePresentation = attempt
         client.retainPresentationScene(self)
         session.state = .presenting
@@ -219,8 +232,24 @@ public final class SceneAds {
                     continuation.resume(returning: .cancelled)
                     return
                 }
+                guard !attempt.isFinished, !isDisposed, activity.isSceneActive, client.allowed(providerID),
+                      client.generation(providerID) == expectedGeneration else {
+                    finish(attempt, outcome: .skipped(.ineligible), rollback: true)
+                    continuation.resume(returning: attempt.result ?? .skipped(.ineligible))
+                    return
+                }
+                if let channel = handle.rewardDelivery {
+                    guard !channel.isFinished, !channel.hasEarnedReward else {
+                        finish(attempt, outcome: .skipped(.notReady), rollback: true)
+                        continuation.resume(returning: .skipped(.notReady))
+                        return
+                    }
+                    attempt.usesDeferredRewards = true
+                    attempt.rewardDelivery?.attach(channel)
+                }
                 attempt.waiter = continuation
                 attempt.invoked = true
+                attempt.rewardDelivery?.arm()
                 handle.present(from: controller)
             }
         } onCancel: {
@@ -244,14 +273,9 @@ public final class SceneAds {
             emitPresentation(.dismissed, attempt: attempt)
             finish(attempt, outcome: .dismissed, rollback: !attempt.started)
         case .rewardEarned(let reward):
-            guard !attempt.rewardRecorded else { return }
+            guard !attempt.usesDeferredRewards, !attempt.rewardRecorded else { return }
             attempt.rewardRecorded = true
-            let callback = attempt.onReward
-            attempt.onReward = nil
-            let receipt = AdRewardReceipt(opportunityID: attempt.opportunity, placementID: attempt.session.placement.id,
-                                          providerID: attempt.providerID, sceneID: id, reward: reward)
-            emitPresentation(.rewardEarned, attempt: attempt)
-            callback?(receipt)
+            attempt.rewardDelivery?.earn(reward) { emitPresentation(.rewardEarned, attempt: attempt) }
         case .clicked: emitPresentation(.clicked, attempt: attempt)
         case .impression:
             if !attempt.impressionRecorded {
@@ -264,17 +288,21 @@ public final class SceneAds {
     private func finish(_ attempt: PresentationAttempt, outcome: PresentationOutcome, rollback: Bool) {
         guard !attempt.isFinished else { return }
         attempt.isFinished = true
-        attempt.onReward = nil
+        // Deferred receipt ownership outlives this UI attempt only after SDK invocation.
+        if !attempt.usesDeferredRewards || !attempt.invoked { attempt.rewardDelivery?.finish() }
+        attempt.rewardDelivery = nil
         attempt.subscription?.cancel(); attempt.subscription = nil
         attempt.handle.dispose()
         attempt.session.handle = nil
         attempt.session.state = .consumed
         if rollback { client.frequency.rollback(attempt.reservation) }
         client.releaseProvider(attempt.providerID)
-        if let interruption = attempt.interruption { activity.endInterruption(interruption) }
+        client.releaseFullScreenLease(attempt.lease)
         if activePresentation === attempt { activePresentation = nil }
-        attempt.complete(outcome)
         client.releasePresentationScene(self)
+        // Activity observers can synchronously start a new attempt; finish all old ownership first.
+        if let interruption = attempt.interruption { activity.endInterruption(interruption) }
+        attempt.complete(outcome)
         if isDisposed { removeDisconnectionObserver() }
     }
 

@@ -66,6 +66,16 @@ struct SceneIdentityTests {
         #expect(await replacement?.prepare(placement) == true)
         let replacementHandle = try #require(provider.rewardedAds.last)
         try #require(replacementHandle !== originalHandle)
+        #expect(await replacement?.presentRewardedIfReady(placement, opportunity: OpportunityID()) { _ in } == .skipped(.busy))
+        if !keepOriginalUntilDismissal { original = nil }
+        await fixture.drain()
+        #expect(weakOriginal != nil)
+        originalHandle.earnReward(AdReward(amount: 1, type: "old"))
+        #expect(originalReceipts.count == 1)
+        originalHandle.dismiss()
+        original = nil
+        await fixture.drain()
+        #expect(weakOriginal == nil)
         var replacementReceipts: [AdRewardReceipt] = []
         var replacementWaiter: Task<PresentationOutcome, Never>? = Task { [scene = try #require(replacement)] in
             await scene.presentRewardedIfReady(placement, opportunity: OpportunityID()) { replacementReceipts.append($0) }
@@ -75,17 +85,8 @@ struct SceneIdentityTests {
         #expect(await replacementWaiter?.value == .cancelled)
         replacementWaiter = nil
         replacement?.dispose()
-        if !keepOriginalUntilDismissal { original = nil }
         replacement = nil
         await fixture.drain()
-        #expect(weakOriginal != nil)
-        #expect(weakReplacement != nil)
-        originalHandle.earnReward(AdReward(amount: 1, type: "old"))
-        #expect(originalReceipts.count == 1)
-        originalHandle.dismiss()
-        original = nil
-        await fixture.drain()
-        #expect(weakOriginal == nil)
         #expect(weakReplacement != nil)
         replacementHandle.earnReward(AdReward(amount: 1, type: "new"))
         #expect(replacementReceipts.count == 1)

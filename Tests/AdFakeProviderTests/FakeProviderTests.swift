@@ -6,7 +6,30 @@ import AdRuntime
 import AdFakeProvider
 import AdTesting
 
-@Suite @MainActor struct FakeProviderTests {
+@Suite(.serialized) @MainActor struct FakeProviderTests {
+    @Test(arguments: [false, true])
+    func sharedContractDriverUsesTheInjectedProviderHandle(lateReward: Bool) async throws {
+        let provider = FakeAdProvider()
+        provider.deferredRewardDelivery = true
+        let placement = AdPlacement(id: PlacementID("contract"), format: .rewarded, route: AdRoute(providerIDs: [provider.id]))
+        let ad = try await provider.loadRewarded(placement: placement, requestID: RequestID())
+        let handle = try #require(provider.rewardedAds.first)
+        let windowScene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: windowScene)
+        let presenter = UIViewController()
+        window.rootViewController = presenter; window.makeKeyAndVisible(); window.layoutIfNeeded()
+        defer { ad.dispose(); window.isHidden = true; window.rootViewController = nil }
+        let reward = AdReward(amount: 1, type: "contract")
+        let scenario = ProviderRewardedScenario(handle: ad, earn: { handle.earnReward(reward) },
+            dismiss: { handle.dismiss() }, finishDelivery: { handle.rewardDelivery?.finish() })
+        let result = await scenario.run(from: presenter,
+            steps: lateReward ? [.dismiss, .earn, .earn, .finishDelivery] : [.earn, .earn, .dismiss, .finishDelivery])
+        #expect(provider.presentationCount == 1)
+        #expect(result.earnedRewards == [reward])
+        #expect(result.dismissalCount == 1)
+        #expect(result.deliveryEvents == [.earned(reward), .finished])
+    }
+
     @Test func rewardedHasSeparateEarnControlAndIdempotentDisposal() async throws {
         let provider = FakeAdProvider()
         let placement = AdPlacement(id: PlacementID("rewarded"), format: .rewarded, route: AdRoute(providerIDs: [provider.id]))

@@ -60,8 +60,10 @@ public enum ProviderInterstitialEvent: Equatable, Sendable {
 }
 
 /// An expiring, single-use rewarded ad owned by the runtime through its terminal event.
-/// Report earned rewards before dismissal; dismissal alone never implies a reward.
+/// Legacy handles report rewards before dismissal. Handles with later authoritative
+/// callbacks provide rewardDelivery and explicitly finish that channel. Dismissal never earns a reward.
 @MainActor public protocol ProviderRewarded: AnyObject, Sendable {
+    var rewardDelivery: ProviderRewardDelivery? { get }
     var expiresAt: TimeInterval { get }
     func canPresent(from presenter: UIViewController) -> Bool
     func observe(_ callback: @escaping @MainActor (ProviderRewardedEvent) -> Void) -> AdSubscription
@@ -76,4 +78,8 @@ public enum ProviderRewardedEvent: Equatable, Sendable {
     case impression
     case dismissed
     case rewardEarned(AdReward)
+}
+
+public extension ProviderRewarded {
+    var rewardDelivery: ProviderRewardDelivery? { nil }
 }

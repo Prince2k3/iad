@@ -1,6 +1,6 @@
 # Installing iAd
 
-Choose the SDK-free root package or add the optional AdMob package from a local checkout.
+Choose the SDK-free root package or add optional AdMob and consent packages from a local checkout.
 
 ## Requirements
 

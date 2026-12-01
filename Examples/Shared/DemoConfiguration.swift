@@ -1,6 +1,4 @@
-import AdCore
-import AdRuntime
-import AdFakeProvider
+import iAd
 
 @MainActor final class DemoConfiguration {
     static let shared = DemoConfiguration(diagnostics: { DemoWindowDiagnostics.shared.record($0) })

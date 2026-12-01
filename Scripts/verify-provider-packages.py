@@ -33,8 +33,8 @@ def snapshot(source, destination, core_url=None):
     manifest = destination / "Package.swift"
     if core_url:
         text, count = re.subn(
-            r'\.package\(name:\s*"iAd",\s*url:\s*"https://github\.com/Prince2k3/iad(?:\.git)?",\s*(?:revision|from|exact|branch):\s*"[^"]+"\)',
-            f'.package(name: "iAd", url: "{core_url}", from: "1.0.0")',
+            r'\.package\((?:name:\s*"iAd",\s*)?url:\s*"https://github\.com/Prince2k3/iad(?:\.git)?",\s*(?:revision|from|exact|branch):\s*"[^"]+"\)',
+            f'.package(url: "{core_url}", from: "1.0.0")',
             manifest.read_text(),
         )
         if count != 1:
@@ -77,13 +77,13 @@ def main():
             continue
         project = output / (name + "-consumer")
         project.mkdir()
-        packages = {"iAd": (core, ["AdCore", "AdRuntime", "AdUIKit", "AdSwiftUI"])}
+        packages = {"iAd": (core, ["iAd"])}
         if google_products:
             packages["iAdAdMob"] = (admob, google_products)
         if unity_products:
             packages["iAdUnityAds"] = (unity, unity_products)
-        imports = ["SwiftUI", "AdCore", "AdRuntime", *google_products, *unity_products]
-        references = ["AdClient.self"]
+        imports = ["SwiftUI", "iAd", *google_products, *unity_products]
+        references = ["AdClient.self", "AdBanner.self", "AdContainerViewController.self", "FakeAdProvider.self"]
         if "AdMobAdapter" in google_products:
             references.append("AdMobProvider.self")
         if "AdMobConsent" in google_products:

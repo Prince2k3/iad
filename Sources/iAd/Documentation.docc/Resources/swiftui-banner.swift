@@ -1,5 +1,5 @@
 import SwiftUI
-import AdSwiftUI
+import iAd
 
 struct ContentScreen: View {
     var body: some View {

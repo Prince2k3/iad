@@ -1,5 +1,5 @@
 import SwiftUI
-import AdSwiftUI
+import iAd
 
 struct TabbedScreen: View {
     var body: some View {

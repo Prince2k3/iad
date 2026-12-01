@@ -1,6 +1,5 @@
 import UIKit
-import AdRuntime
-import AdUIKit
+import iAd
 
 @MainActor
 final class ExampleSceneDelegate: UIResponder, UIWindowSceneDelegate {

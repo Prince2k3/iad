@@ -2,14 +2,16 @@
 import PackageDescription
 let package = Package(
     name: "iAd", platforms: [.iOS(.v18)],
-    products: ["AdCore", "AdRuntime", "AdUIKit", "AdSwiftUI", "AdFakeProvider", "AdTesting"].map { .library(name: $0, targets: [$0]) },
+    products: ["iAd", "AdCore", "AdRuntime", "AdUIKit", "AdSwiftUI", "AdFakeProvider", "AdTesting"].map { .library(name: $0, targets: [$0]) },
     targets: [
+        .target(name: "iAd", dependencies: ["AdCore", "AdRuntime", "AdUIKit", "AdSwiftUI", "AdFakeProvider"]),
         .target(name: "AdCore"),
         .target(name: "AdRuntime", dependencies: ["AdCore"]),
         .target(name: "AdUIKit", dependencies: ["AdRuntime", "AdCore"]),
         .target(name: "AdSwiftUI", dependencies: ["AdUIKit", "AdRuntime", "AdCore"]),
         .target(name: "AdFakeProvider", dependencies: ["AdRuntime", "AdCore"]),
         .target(name: "AdTesting", dependencies: ["AdFakeProvider", "AdRuntime", "AdCore"]),
+        .testTarget(name: "iAdTests", dependencies: ["iAd"]),
         .testTarget(name: "AdCoreTests", dependencies: ["AdCore"]),
         .testTarget(name: "AdRuntimeTests", dependencies: ["AdRuntime", "AdTesting"]),
         .testTarget(name: "AdUIKitTests", dependencies: ["AdUIKit", "AdTesting"]),

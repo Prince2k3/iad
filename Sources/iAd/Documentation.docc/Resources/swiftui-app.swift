@@ -1,6 +1,5 @@
 import SwiftUI
-import AdRuntime
-import AdSwiftUI
+import iAd
 
 @main @MainActor
 struct ExampleApp: App {

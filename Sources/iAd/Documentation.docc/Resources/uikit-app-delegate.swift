@@ -1,5 +1,5 @@
 import UIKit
-import AdRuntime
+import iAd
 
 @main @MainActor
 final class ExampleAppDelegate: UIResponder, UIApplicationDelegate {

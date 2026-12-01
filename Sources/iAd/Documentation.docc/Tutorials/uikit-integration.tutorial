@@ -5,7 +5,7 @@
 
     @Section(title: "Set up application and scene ownership") {
         @ContentAndMedia {
-            Create an iOS 18 UIKit app using the scene lifecycle. Add AdCore, AdRuntime, AdUIKit, and AdFakeProvider to the target. Remove the generated storyboard entry and storyboard-based root configuration so the scene delegate can install the programmatic root. Enable a default application scene configuration in the app's Info settings.
+            Create an iOS 18 UIKit app using the scene lifecycle. Add the iAd product to the target. Remove the generated storyboard entry and storyboard-based root configuration so the scene delegate can install the programmatic root. Enable a default application scene configuration in the app's Info settings.
 
             @Image(source: "iad-architecture.svg", alt: "UIKit shares the application client while each window owns a separate scene context.")
         }

@@ -5,7 +5,7 @@
 
     @Section(title: "Register placements and install a scene host") {
         @ContentAndMedia {
-            Create an iOS 18 SwiftUI app and add the root package's AdCore, AdRuntime, AdSwiftUI, and AdFakeProvider products to its target. The application's client owns configuration; each real window receives a separate scene context.
+            Create an iOS 18 SwiftUI app and add the iAd product to its target. The application's client owns configuration; each real window receives a separate scene context.
 
             @Image(source: "iad-architecture.svg", alt: "SwiftUI routes placements through a shared runtime to a fake provider.")
         }

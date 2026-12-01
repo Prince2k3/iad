@@ -1,4 +1,4 @@
-# ``AdSwiftUI``
+# ``iAd``
 
 Integrate provider-agnostic advertising into SwiftUI and UIKit apps with iAd.
 
@@ -16,10 +16,6 @@ Start with <doc:iad-tutorials> to build a working app. The tutorials include com
 
 - <doc:installation>
 - <doc:iad-tutorials>
-
-### SwiftUI banners
-
-- ``AdBanner``
 
 ### Lifecycle and provider integration
 

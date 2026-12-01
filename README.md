@@ -14,20 +14,17 @@ Supported formats: adaptive banners, fixed 320 × 50 banners, fixed 300 × 250 r
 
 ## Installation
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/Prince2k3/iad.git`, and select version **0.5.0**.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/Prince2k3/iad.git`, and select version **0.6.0**.
 
-Add the products your application imports:
+Add the **iAd** product to your application target:
 
-| Product | Purpose |
-| --- | --- |
-| `AdCore` | Placements, formats, policies, events, and outcomes |
-| `AdRuntime` | Client configuration, provider registration, eligibility, and scene contexts |
-| `AdSwiftUI` | Banner views, environment, and modifiers |
-| `AdUIKit` | Banner host controller and content container |
-| `AdFakeProvider` | Network-free provider for development and previews |
-| `AdTesting` | Manual clock and event recorder for tests |
+```swift
+import iAd
+```
 
-For a package manifest, use `.package(url: "https://github.com/Prince2k3/iad.git", exact: "0.5.0")` and reference products with the package identity `iad`, for example `.product(name: "AdSwiftUI", package: "iad")`.
+For a package manifest, use `.package(url: "https://github.com/Prince2k3/iad.git", exact: "0.6.0")` and add `.product(name: "iAd", package: "iad")` to your target's dependencies.
+
+The `iAd` module includes shared configuration, runtime, SwiftUI and UIKit APIs, and the fake provider. `AdTesting` is available separately for test utilities. Existing component products remain available for compatibility.
 
 ### External providers
 
@@ -43,9 +40,7 @@ Each provider repository includes installation instructions, configuration, and 
 Add this file to either example integration below. Keep one `AdClient` at the application composition root. Placement IDs stay independent of provider ad-unit IDs.
 
 ```swift
-import AdCore
-import AdRuntime
-import AdFakeProvider
+import iAd
 
 enum Placements {
     static let footer = PlacementID("home-footer")
@@ -77,8 +72,7 @@ Retain the client outside `WindowGroup` content. `.adHost(client:)` supplies a s
 
 ```swift
 import SwiftUI
-import AdRuntime
-import AdSwiftUI
+import iAd
 
 @main @MainActor
 struct ExampleApp: App {
@@ -102,9 +96,7 @@ The screen reads `sceneAds` from the environment and uses the same placements fo
 
 ```swift
 import SwiftUI
-import AdCore
-import AdRuntime
-import AdSwiftUI
+import iAd
 
 struct ContentScreen: View {
     @Environment(\.sceneAds) private var ads
@@ -147,7 +139,7 @@ For a persistent banner beside a root native `TabView`, compose sibling views as
 
 ```swift
 import SwiftUI
-import AdSwiftUI
+import iAd
 
 struct TabbedScreen: View {
     var body: some View {
@@ -162,7 +154,7 @@ struct TabbedScreen: View {
 }
 ```
 
-Use `AdBanner(Placements.sponsor)` for an inline rectangle. It needs at least 300 points of available width. Empty banners collapse by default; import `AdUIKit` and pass `.reserve(height: 50)` to reserve explicit space instead.
+Use `AdBanner(Placements.sponsor)` for an inline rectangle. It needs at least 300 points of available width. Empty banners collapse by default; pass `.reserve(height: 50)` to reserve explicit space instead.
 
 ## UIKit
 
@@ -170,7 +162,7 @@ Use the same shared configuration. In a scene-based UIKit app, the app delegate 
 
 ```swift
 import UIKit
-import AdRuntime
+import iAd
 
 @main @MainActor
 final class ExampleAppDelegate: UIResponder, UIApplicationDelegate {
@@ -196,8 +188,7 @@ Remove storyboard-based root configuration and enable a default application scen
 
 ```swift
 import UIKit
-import AdRuntime
-import AdUIKit
+import iAd
 
 @MainActor
 final class ExampleSceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -235,8 +226,7 @@ A content controller receives `SceneAds` directly. It can prepare an interstitia
 
 ```swift
 import UIKit
-import AdCore
-import AdRuntime
+import iAd
 
 @MainActor
 final class ExampleContentController: UIViewController {
@@ -297,23 +287,23 @@ For a custom inline layout, embed `AdBannerViewController(placement:ads:)` using
 
 ## DocC documentation and tutorials
 
-The package includes a native DocC catalog in `Sources/AdSwiftUI/Documentation.docc`, with API documentation, lifecycle/provider guides, and two guided tutorials:
+The package includes a native DocC catalog in `Sources/iAd/Documentation.docc`, with API documentation, lifecycle/provider guides, and two guided tutorials:
 
 1. **Add iAd to a SwiftUI app** — register placements, display a banner, and present at a natural break.
 2. **Add iAd to a UIKit app** — own scenes, install a container, and manage controller presentation.
 
-Each tutorial includes complete Swift code listings. In Xcode, select the **AdSwiftUI** scheme and choose **Product → Build Documentation**. To build from the command line:
+Each tutorial includes complete Swift code listings. In Xcode, select the **iAd** scheme and choose **Product → Build Documentation**. To build from the command line:
 
 ```sh
 xcodegen generate --spec Examples/project.yml
 xcodebuild docbuild \
   -project Examples/iAdExamples.xcodeproj \
-  -scheme AdSwiftUI \
+  -scheme iAd \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath .build/documentation
 ```
 
-Open the generated `AdSwiftUI.doccarchive` in Xcode's documentation viewer and start with **iAd tutorials**.
+Open the generated `iAd.doccarchive` in Xcode's documentation viewer and start with **iAd tutorials**.
 
 ## Example applications and tests
 

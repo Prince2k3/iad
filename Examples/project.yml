@@ -26,7 +26,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsMultipleScenes: YES
     dependencies:
       - package: iAd
-        products: [AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider]
+        product: iAd
   UIKitFake:
     type: application
     platform: iOS
@@ -46,7 +46,7 @@ targets:
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
     dependencies:
       - package: iAd
-        products: [AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider]
+        product: iAd
   iAdVerification:
     type: bundle.unit-test
     platform: iOS
@@ -54,7 +54,7 @@ targets:
     dependencies:
       - target: UIKitFake
       - package: iAd
-        products: [AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider, AdTesting]
+        products: [iAd, AdCore, AdRuntime, AdUIKit, AdSwiftUI, AdFakeProvider, AdTesting]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.iad.tests.core

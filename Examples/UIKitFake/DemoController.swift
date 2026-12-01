@@ -1,7 +1,5 @@
 import UIKit
-import AdCore
-import AdRuntime
-import AdUIKit
+import iAd
 
 @MainActor final class DemoController: UIViewController {
     let ads: SceneAds

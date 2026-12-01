@@ -1,9 +1,6 @@
 import SwiftUI
 import UIKit
-import AdCore
-import AdRuntime
-import AdUIKit
-import AdSwiftUI
+import iAd
 
 @main struct DemoApp: App {
     var body: some Scene {

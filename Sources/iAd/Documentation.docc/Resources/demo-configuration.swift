@@ -1,6 +1,4 @@
-import AdCore
-import AdRuntime
-import AdFakeProvider
+import iAd
 
 enum Placements {
     static let footer = PlacementID("home-footer")

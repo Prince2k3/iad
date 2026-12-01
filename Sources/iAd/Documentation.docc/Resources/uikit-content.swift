@@ -1,6 +1,5 @@
 import UIKit
-import AdCore
-import AdRuntime
+import iAd
 
 @MainActor
 final class ExampleContentController: UIViewController {

@@ -1,7 +1,5 @@
 import SwiftUI
-import AdCore
-import AdRuntime
-import AdSwiftUI
+import iAd
 
 struct ContentScreen: View {
     @Environment(\.sceneAds) private var ads

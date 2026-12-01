@@ -1,7 +1,6 @@
 import UIKit
 import Observation
-import AdCore
-import AdRuntime
+import iAd
 
 /// Sample-only diagnostics for checking real multi-window scene and host isolation.
 @MainActor @Observable final class DemoWindowDiagnostics {
